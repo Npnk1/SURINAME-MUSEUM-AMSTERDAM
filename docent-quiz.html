@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quiz &amp; Antwoorden · Docent · Suriname Museum</title>
+  <meta name="theme-color" content="#247C33">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800&amp;family=Open+Sans:ital,wght@0,400;0,600;1,400;1,600&amp;display=swap">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/app.js" defer></script>
+</head>
+<body data-role="docent" data-page="docent-quiz">
+  <a class="skip-link" href="#inhoud">Naar de inhoud</a>
+
+  <!-- Header docent: navigatie (smal scherm: menuknop) -->
+  <header class="site-header">
+    <div class="site-header__inner">
+      <a class="brand" href="docent.html">
+        <span class="brand__name">Suriname <span class="brand__star" aria-hidden="true">★</span> Museum</span>
+        <span class="brand__sub">Docent</span>
+      </a>
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="hoofdmenu">
+        <span class="menu-toggle__bars" aria-hidden="true"></span>
+        <span class="sr-only">Menu openen</span>
+      </button>
+      <nav id="hoofdmenu" class="site-nav" aria-label="Docentmenu">
+        <ul class="site-nav__links">
+          <li><a href="docent.html">Start</a></li>
+          <li><a href="docent-schip.html">Het schip</a></li>
+          <li><a href="docent-quiz.html" aria-current="page">Quiz &amp; antwoorden</a></li>
+          <li><a href="docent-resultaten.html">Resultaten</a></li>
+        </ul>
+        <p class="site-nav__user">
+          <span class="site-nav__name"><span class="site-nav__prefix">Ingelogd als </span><strong data-teacher-email>docent</strong></span>
+          <button class="site-nav__logout" type="button" data-logout>Uitloggen</button>
+        </p>
+      </nav>
+    </div>
+  </header>
+
+  <main id="inhoud" class="page">
+    <div class="container container--narrow">
+      <header class="page-intro reveal">
+        <p class="eyebrow">Quiz &amp; Antwoorden</p>
+        <h1 data-quiz-title>Leven aan boord van De Vigilantie</h1>
+        <p class="lead" data-quiz-intro></p>
+      </header>
+
+      <div class="toolbar" role="group" aria-label="Quiz beheren">
+        <button class="btn btn--ghost" type="button" data-toggle-answers aria-pressed="false">Juiste antwoorden</button>
+        <button class="btn btn--ghost" type="button" data-open-edit>Opdracht aanpassen</button>
+        <button class="btn btn--ghost" type="button" data-open-add>Vraag toevoegen</button>
+      </div>
+
+      <p class="status" role="status" data-status></p>
+
+      <!-- Vragen (en modelantwoorden) worden door js/app.js ingevuld -->
+      <ol class="question-list" data-question-list aria-label="Vragen van de quiz"></ol>
+    </div>
+  </main>
+
+  <!-- Dialoog: Opdracht aanpassen -->
+  <dialog class="dialog" id="dialog-opdracht" aria-labelledby="dialog-opdracht-titel">
+    <form class="dialog__form" novalidate>
+      <h2 id="dialog-opdracht-titel">Opdracht aanpassen</h2>
+      <p class="muted">Pas de titel, de instructie en de vragen aan. Leerlingen zien de wijzigingen direct in de quiz.</p>
+
+      <div class="field">
+        <label for="opdracht-titel">Titel van de opdracht</label>
+        <input id="opdracht-titel" name="title" type="text" maxlength="80">
+      </div>
+      <div class="field">
+        <label for="opdracht-intro">Instructie voor leerlingen</label>
+        <textarea id="opdracht-intro" name="intro" rows="3"></textarea>
+      </div>
+
+      <div data-edit-questions></div>
+
+      <p class="form-error" role="alert" hidden></p>
+
+      <div class="dialog__actions">
+        <button class="btn-link" type="button" data-reset-quiz>Standaardopdracht terugzetten</button>
+        <button class="btn btn--ghost" type="button" data-close-dialog>Annuleren</button>
+        <button class="btn btn--primary" type="submit">Opslaan</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Dialoog: Vraag toevoegen -->
+  <dialog class="dialog" id="dialog-vraag" aria-labelledby="dialog-vraag-titel">
+    <form class="dialog__form" novalidate>
+      <h2 id="dialog-vraag-titel">Vraag toevoegen</h2>
+      <p class="muted">De nieuwe vraag komt onderaan de quiz.</p>
+
+      <div class="field">
+        <label for="nieuwe-vraag">Vraag</label>
+        <textarea id="nieuwe-vraag" name="vraag" rows="2" required></textarea>
+      </div>
+      <div class="field">
+        <label for="nieuw-antwoord">Modelantwoord <span class="muted">(optioneel)</span></label>
+        <textarea id="nieuw-antwoord" name="modelantwoord" rows="3"></textarea>
+      </div>
+
+      <p class="form-error" role="alert" hidden></p>
+
+      <div class="dialog__actions">
+        <button class="btn btn--ghost" type="button" data-close-dialog>Annuleren</button>
+        <button class="btn btn--primary" type="submit">Vraag toevoegen</button>
+      </div>
+    </form>
+  </dialog>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>Suriname Museum Amsterdam · Interactieve les over De Vigilantie (1778)</p>
+    </div>
+  </footer>
+</body>
+</html>

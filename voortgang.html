@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mijn Voortgang · Suriname Museum</title>
+  <meta name="theme-color" content="#247C33">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800&amp;family=Open+Sans:ital,wght@0,400;0,600;1,400;1,600&amp;display=swap">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/app.js" defer></script>
+</head>
+<body data-role="leerling" data-page="voortgang">
+  <a class="skip-link" href="#inhoud">Naar de inhoud</a>
+
+  <!-- Header leerling: navigatie (smal scherm: menuknop) -->
+  <header class="site-header">
+    <div class="site-header__inner">
+      <a class="brand" href="schip.html">
+        <span class="brand__name">Suriname <span class="brand__star" aria-hidden="true">★</span> Museum</span>
+        <span class="brand__sub">Amsterdam</span>
+      </a>
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="hoofdmenu">
+        <span class="menu-toggle__bars" aria-hidden="true"></span>
+        <span class="sr-only">Menu openen</span>
+      </button>
+      <nav id="hoofdmenu" class="site-nav" aria-label="Hoofdmenu">
+        <ul class="site-nav__links">
+          <li><a href="index.html">Start</a></li>
+          <li><a href="schip.html">Het schip</a></li>
+          <li><a href="quiz.html">Vragen</a></li>
+          <li><a href="voortgang.html" aria-current="page">Mijn voortgang</a></li>
+        </ul>
+        <p class="site-nav__user">
+          <span class="site-nav__name"><span class="site-nav__prefix">Ingelogd als </span><strong data-student-name>leerling</strong></span>
+          <button class="site-nav__logout" type="button" data-logout>Uitloggen</button>
+        </p>
+      </nav>
+    </div>
+  </header>
+
+  <main id="inhoud" class="page">
+    <div class="container container--narrow">
+      <header class="page-intro reveal">
+        <p class="eyebrow">Mijn voortgang</p>
+        <h1>Hoi <span data-student-name>leerling</span></h1>
+        <p class="lead">Hier zie je welke dekken je al hebt bekeken en of je de quiz hebt ingeleverd.</p>
+      </header>
+
+      <section class="card reveal reveal--2" aria-labelledby="voortgang-titel">
+        <h2 id="voortgang-titel" class="sr-only">Overzicht</h2>
+
+        <div class="progress-summary">
+          <p data-progress-text></p>
+          <div class="progress-bar" aria-hidden="true"><span data-progress-bar></span></div>
+        </div>
+
+        <!-- Wordt door js/app.js gevuld vanuit localStorage -->
+        <ul class="progress-list" data-progress-list></ul>
+
+        <div class="form-actions">
+          <a class="btn btn--primary" href="quiz.html">Naar de quiz</a>
+          <a class="btn btn--ghost" href="schip.html">Terug naar het schip</a>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>Suriname Museum Amsterdam · Interactieve les over De Vigilantie (1778)</p>
+    </div>
+  </footer>
+</body>
+</html>

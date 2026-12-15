@@ -1,0 +1,15 @@
+# Local tools and machine-specific settings
+.claude/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+.env
+.env.*
+!.env.example
+node_modules/
+coverage/
+playwright-report/
+test-results/

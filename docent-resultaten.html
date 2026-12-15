@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Resultaten · Docent · Suriname Museum</title>
+  <meta name="theme-color" content="#247C33">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800&amp;family=Open+Sans:ital,wght@0,400;0,600;1,400;1,600&amp;display=swap">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/app.js" defer></script>
+</head>
+<body data-role="docent" data-page="docent-resultaten">
+  <a class="skip-link" href="#inhoud">Naar de inhoud</a>
+
+  <!-- Header docent: navigatie (smal scherm: menuknop) -->
+  <header class="site-header">
+    <div class="site-header__inner">
+      <a class="brand" href="docent.html">
+        <span class="brand__name">Suriname <span class="brand__star" aria-hidden="true">★</span> Museum</span>
+        <span class="brand__sub">Docent</span>
+      </a>
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="hoofdmenu">
+        <span class="menu-toggle__bars" aria-hidden="true"></span>
+        <span class="sr-only">Menu openen</span>
+      </button>
+      <nav id="hoofdmenu" class="site-nav" aria-label="Docentmenu">
+        <ul class="site-nav__links">
+          <li><a href="docent.html">Start</a></li>
+          <li><a href="docent-schip.html">Het schip</a></li>
+          <li><a href="docent-quiz.html">Quiz &amp; antwoorden</a></li>
+          <li><a href="docent-resultaten.html" aria-current="page">Resultaten</a></li>
+        </ul>
+        <p class="site-nav__user">
+          <span class="site-nav__name"><span class="site-nav__prefix">Ingelogd als </span><strong data-teacher-email>docent</strong></span>
+          <button class="site-nav__logout" type="button" data-logout>Uitloggen</button>
+        </p>
+      </nav>
+    </div>
+  </header>
+
+  <main id="inhoud" class="page">
+    <div class="container">
+      <header class="page-intro reveal">
+        <p class="eyebrow">Resultaten</p>
+        <h1>Ingeleverde antwoorden</h1>
+        <p class="lead">Hier zie je de antwoorden die leerlingen bij de quiz hebben ingeleverd, de nieuwste bovenaan.</p>
+      </header>
+
+      <div class="results-toolbar">
+        <p data-results-count>0 inzendingen</p>
+        <button class="btn btn--ghost btn--small" type="button" data-clear-results hidden>Alle inzendingen wissen</button>
+      </div>
+
+      <!-- Tabel: naam, datum en de antwoorden (gevuld door js/app.js uit localStorage) -->
+      <div class="table-wrap reveal reveal--2" data-results-wrap role="region" aria-labelledby="results-caption" tabindex="0" hidden>
+        <table class="results-table" data-results-table>
+          <caption id="results-caption" class="sr-only">Ingeleverde antwoorden van leerlingen</caption>
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <div class="card empty-state reveal reveal--2" data-results-empty hidden>
+        <h2>Nog geen antwoorden</h2>
+        <p class="muted">Zodra een leerling de quiz inlevert, verschijnen de antwoorden hier.</p>
+      </div>
+
+      <p class="note">Prototype: de antwoorden worden alleen in deze browser opgeslagen (localStorage).</p>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>Suriname Museum Amsterdam · Interactieve les over De Vigilantie (1778)</p>
+    </div>
+  </footer>
+</body>
+</html>

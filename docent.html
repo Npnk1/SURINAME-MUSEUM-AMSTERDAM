@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Startscherm docent · Suriname Museum</title>
+  <meta name="theme-color" content="#247C33">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800&amp;family=Open+Sans:ital,wght@0,400;0,600;1,400;1,600&amp;display=swap">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/app.js" defer></script>
+</head>
+<body data-role="docent" data-page="docent-home">
+  <a class="skip-link" href="#inhoud">Naar de inhoud</a>
+
+  <!-- Header docent: navigatie (smal scherm: menuknop) -->
+  <header class="site-header">
+    <div class="site-header__inner">
+      <a class="brand" href="docent.html">
+        <span class="brand__name">Suriname <span class="brand__star" aria-hidden="true">★</span> Museum</span>
+        <span class="brand__sub">Docent</span>
+      </a>
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="hoofdmenu">
+        <span class="menu-toggle__bars" aria-hidden="true"></span>
+        <span class="sr-only">Menu openen</span>
+      </button>
+      <nav id="hoofdmenu" class="site-nav" aria-label="Docentmenu">
+        <ul class="site-nav__links">
+          <li><a href="docent.html" aria-current="page">Start</a></li>
+          <li><a href="docent-schip.html">Het schip</a></li>
+          <li><a href="docent-quiz.html">Quiz &amp; antwoorden</a></li>
+          <li><a href="docent-resultaten.html">Resultaten</a></li>
+        </ul>
+        <p class="site-nav__user">
+          <span class="site-nav__name"><span class="site-nav__prefix">Ingelogd als </span><strong data-teacher-email>docent</strong></span>
+          <button class="site-nav__logout" type="button" data-logout>Uitloggen</button>
+        </p>
+      </nav>
+    </div>
+  </header>
+
+  <main id="inhoud" class="page">
+    <div class="container">
+      <header class="page-intro reveal">
+        <p class="eyebrow">Startscherm</p>
+        <h1>Welkom terug</h1>
+        <p class="lead">Bereid de les over De Vigilantie (1778) voor, bekijk de quiz en lees de antwoorden van je leerlingen.</p>
+        <p class="signed-in">Ingelogd als <span data-teacher-email>docent</span></p>
+      </header>
+
+      <div class="teacher-cards">
+        <a class="card teacher-card reveal reveal--2" href="docent-schip.html">
+          <span class="teacher-card__num" aria-hidden="true">01</span>
+          <h2>Het schip</h2>
+          <p>Bekijk de doorsnede van het schip met alle punten, en lees tips voor de les.</p>
+          <span class="teacher-card__meta">Naar het schip</span>
+        </a>
+        <a class="card teacher-card reveal reveal--3" href="docent-quiz.html">
+          <span class="teacher-card__num" aria-hidden="true">02</span>
+          <h2>Quiz &amp; Antwoorden</h2>
+          <p>Bekijk de vragen en de juiste antwoorden, pas de opdracht aan of voeg een vraag toe.</p>
+          <span class="teacher-card__meta">Naar de quiz</span>
+        </a>
+        <a class="card teacher-card reveal reveal--4" href="docent-resultaten.html">
+          <span class="teacher-card__num" aria-hidden="true">03</span>
+          <h2>Resultaten</h2>
+          <p>Lees de antwoorden die leerlingen hebben ingeleverd.</p>
+          <span class="teacher-card__meta" data-submission-count>0 inzendingen</span>
+        </a>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>Suriname Museum Amsterdam · Interactieve les over De Vigilantie (1778)</p>
+    </div>
+  </footer>
+</body>
+</html>

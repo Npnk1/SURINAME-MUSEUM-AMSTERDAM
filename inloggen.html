@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inloggen leerling · Suriname Museum</title>
+  <meta name="theme-color" content="#247C33">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800&amp;family=Open+Sans:ital,wght@0,400;0,600;1,400;1,600&amp;display=swap">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/app.js" defer></script>
+</head>
+<body data-role="publiek" data-page="inloggen">
+  <a class="skip-link" href="#inhoud">Naar de inhoud</a>
+
+  <header class="site-header">
+    <div class="site-header__inner">
+      <a class="brand" href="index.html">
+        <span class="brand__name">Suriname <span class="brand__star" aria-hidden="true">★</span> Museum</span>
+        <span class="brand__sub">Amsterdam</span>
+      </a>
+    </div>
+  </header>
+
+  <main id="inhoud" class="auth">
+    <div class="auth__inner">
+      <a class="back-link" href="index.html"><span aria-hidden="true">←</span> Terug naar het startscherm</a>
+
+      <div class="card auth__card reveal">
+        <p class="eyebrow">Leerling</p>
+        <h1>Wie ben je?</h1>
+        <p class="muted">Vul je naam in. Je docent ziet deze naam bij je antwoorden.</p>
+
+        <!-- Alleen een naam: wordt bewaard in localStorage -->
+        <form data-login-form novalidate>
+          <div class="field">
+            <label for="naam">Je naam</label>
+            <input id="naam" name="naam" type="text" autocomplete="name" maxlength="40" required placeholder="Bijvoorbeeld: Amina">
+          </div>
+          <p class="form-error" role="alert" hidden></p>
+          <button class="btn btn--primary btn--block" type="submit">Naar het schip</button>
+        </form>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>Suriname Museum Amsterdam · Interactieve les over De Vigilantie (1778)</p>
+    </div>
+  </footer>
+</body>
+</html>

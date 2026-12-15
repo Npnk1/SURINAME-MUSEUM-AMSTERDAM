@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>De Vigilantie (1778) · Suriname Museum</title>
+  <meta name="description" content="Ontdek wat er gebeurde aan boord van het slavenschip De Vigilantie (1778).">
+  <meta name="theme-color" content="#247C33">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800&amp;family=Open+Sans:ital,wght@0,400;0,600;1,400;1,600&amp;display=swap">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/hotspots.js" defer></script>
+  <script src="js/ship.js" defer></script>
+  <script src="js/app.js" defer></script>
+</head>
+<body data-role="leerling" data-page="schip">
+  <a class="skip-link" href="#inhoud">Naar de inhoud</a>
+
+  <!-- Header leerling: navigatie (smal scherm: menuknop) -->
+  <header class="site-header">
+    <div class="site-header__inner">
+      <a class="brand" href="schip.html">
+        <span class="brand__name">Suriname <span class="brand__star" aria-hidden="true">★</span> Museum</span>
+        <span class="brand__sub">Amsterdam</span>
+      </a>
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="hoofdmenu">
+        <span class="menu-toggle__bars" aria-hidden="true"></span>
+        <span class="sr-only">Menu openen</span>
+      </button>
+      <nav id="hoofdmenu" class="site-nav" aria-label="Hoofdmenu">
+        <ul class="site-nav__links">
+          <li><a href="index.html">Start</a></li>
+          <li><a href="schip.html" aria-current="page">Het schip</a></li>
+          <li><a href="quiz.html">Vragen</a></li>
+          <li><a href="voortgang.html">Mijn voortgang</a></li>
+        </ul>
+        <p class="site-nav__user">
+          <span class="site-nav__name"><span class="site-nav__prefix">Ingelogd als </span><strong data-student-name>leerling</strong></span>
+          <button class="site-nav__logout" type="button" data-logout>Uitloggen</button>
+        </p>
+      </nav>
+    </div>
+  </header>
+
+  <main id="inhoud" class="page">
+    <div class="container">
+
+      <!-- De plaat: js/ship.js bouwt labels, rondjes, dekken en de lijst op uit js/hotspots.js -->
+      <section class="ship" data-ship aria-labelledby="ship-title">
+        <header class="ship__intro">
+          <div>
+            <p class="eyebrow">Plaat I — Lengtedoorsnede</p>
+            <h1 id="ship-title">De Vigilantie, <em>1778</em></h1>
+          </div>
+          <p class="lead">Een slavenschip, opengesneden. Kies een genummerd deel of een dek om te lezen wat daar gebeurde.</p>
+        </header>
+
+        <div class="plate" data-plate>
+          <div class="plate__figure">
+            <div class="plate__stage" data-plate-stage>
+              <img class="plate__img plate__img--base" src="img/vigilantie-cutout.png" width="1471" height="632" fetchpriority="high"
+                   alt="Doorsnede van een houten model van het slavenschip De Vigilantie. Links een Nederlandse vlag. Bovenaan het dek met bemanningsleden. Daaronder het lage tussendek, waar kleine figuren van tot slaaf gemaakte mensen dicht op elkaar liggen. Onderin het ruim met rijen vaten. Het model staat op een houten voet.">
+              <img class="plate__img plate__img--lit" src="img/vigilantie-cutout.png" width="1471" height="632" alt="" aria-hidden="true">
+            </div>
+          </div>
+          <div class="plate__decks" role="group" aria-label="Kies een dek" data-plate-decks></div>
+        </div>
+
+        <p class="plate__deck-text" data-deck-text aria-live="polite"></p>
+
+        <!-- Breed scherm: beschrijving van het gekozen deel -->
+        <section class="detail" data-detail aria-labelledby="detail-title"></section>
+
+        <!-- Smal scherm: dezelfde delen als genummerde lijst -->
+        <div class="entries">
+          <h2 class="sr-only">Genummerde delen</h2>
+          <ol class="entries__list" data-entries></ol>
+        </div>
+
+        <p class="sr-only" data-status aria-live="polite"></p>
+
+        <p class="ship__note">Wij schrijven <em>tot slaaf gemaakte mensen</em>: zij waren mensen, tot slaaf gemaakt door anderen.</p>
+      </section>
+
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>Foto: model van De Vigilantie (1778), Suriname Museum Amsterdam – eigen opname. Bronnen: Zeeuws Archief (archief MCC), museumteksten.</p>
+    </div>
+  </footer>
+</body>
+</html>
