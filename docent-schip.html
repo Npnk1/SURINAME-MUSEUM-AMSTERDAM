@@ -16,11 +16,11 @@
   <a class="skip-link" href="#inhoud">Naar de inhoud</a>
 
   <!-- Header docent: navigatie (smal scherm: menuknop) -->
-  <header class="site-header">
+  <header class="site-header site-header--overlay">
     <div class="site-header__inner">
       <a class="brand" href="docent.html">
-        <span class="brand__name">Suriname <span class="brand__star" aria-hidden="true">★</span> Museum</span>
-        <span class="brand__sub">Docent</span>
+        <span class="brand__name">Suriname <span class="brand__line"><span class="brand__star" aria-hidden="true">★</span> Museum</span></span>
+        <span class="sr-only">Docent</span>
       </a>
       <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="hoofdmenu">
         <span class="menu-toggle__bars" aria-hidden="true"></span>
@@ -38,20 +38,22 @@
           <button class="site-nav__logout" type="button" data-logout>Uitloggen</button>
         </p>
       </nav>
+      <a class="header-action" href="#ship-title">Doorsnede</a>
     </div>
   </header>
 
   <main id="inhoud" class="page">
+    <header class="museum-hero">
+      <h1 id="museum-title">De Vigilantie, 1778</h1>
+      <p>Een slavenschip, opengesneden.</p>
+    </header>
     <div class="container">
 
       <!-- De plaat: js/ship.js bouwt labels, rondjes, dekken en de lijst op uit js/hotspots.js -->
       <section class="ship" data-ship aria-labelledby="ship-title">
-        <header class="ship__intro">
-          <div>
-            <p class="eyebrow">Plaat I — Lengtedoorsnede</p>
-            <h1 id="ship-title">De Vigilantie, <em>1778</em></h1>
-          </div>
-          <p class="lead">Een slavenschip, opengesneden. Kies een genummerd deel of een dek om te lezen wat daar gebeurde.</p>
+        <header class="plate-intro">
+          <h2 id="ship-title"><span>Plaat I —</span> Lengtedoorsnede</h2>
+          <p>Kies een genummerd deel of een dek om te lezen wat daar gebeurde.</p>
         </header>
 
         <div class="plate" data-plate>

@@ -701,58 +701,6 @@ textarea:focus {
   padding-top: clamp(1.75rem, 3.5vw, 3rem);
 }
 
-.ship__intro .eyebrow {
-  margin-bottom: 0.5rem;
-}
-
-.ship__intro h1 {
-  font-size: min(7.7vw, 2.75rem);
-  line-height: 0.98;
-  letter-spacing: -.04em;
-  white-space: nowrap;
-}
-
-.ship__intro h1 em {
-  font-style: normal;
-  color: var(--green);
-}
-
-.ship__intro .lead {
-  display: none;
-  margin: 0;
-  max-width: 27em;
-}
-
-@media (min-width: 40em) {
-  .ship__intro {
-    padding-bottom: clamp(1.25rem, 2.5vw, 2rem);
-    border-bottom: var(--hair);
-  }
-
-  .ship__intro h1 {
-    font-size: clamp(2.6rem, 4vw, 3.45rem);
-  }
-
-  .ship__intro .lead {
-    display: block;
-    margin-top: 1rem;
-  }
-}
-
-@media (min-width: 64em) {
-  .ship__intro {
-    display: grid;
-    grid-template-columns: max-content minmax(16rem, 30rem);
-    justify-content: space-between;
-    align-items: end;
-    gap: 3rem;
-  }
-
-  .ship__intro .lead {
-    margin: 0 0 0.4rem;
-  }
-}
-
 /* --- De plaat: mobiel --- */
 .plate {
   position: relative;
@@ -1389,7 +1337,6 @@ textarea:focus {
 }
 
 @media (max-width: 23em) {
-  .ship__intro h1 { font-size: 7.7vw; }
   .detail__bar { padding-inline: .5rem; }
   .plate__close { margin: 0; }
   .detail__measure .measure__value { font-size: 1.55rem; }
@@ -1870,12 +1817,7 @@ textarea:focus {
   padding-block: clamp(2.5rem, 7vw, 5.5rem) clamp(2rem, 5vw, 4rem);
 }
 
-.home__title {
-  max-width: 11em;
-  margin-bottom: 0.35em;
-  font-size: clamp(2rem, 6vw, 5rem);
-  letter-spacing: -0.025em;
-}
+
 
 .home .lead {
   margin-bottom: 2.25rem;
@@ -1885,16 +1827,6 @@ textarea:focus {
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
-}
-
-.home__visual {
-  margin: clamp(2.5rem, 6vw, 4.5rem) 0 0;
-  padding-top: clamp(1.5rem, 3vw, 2.5rem);
-  border-top: var(--hair);
-}
-
-.home__visual img {
-  width: 100%;
 }
 
 @media (max-width: 29.99em) {
@@ -2608,7 +2540,6 @@ textarea:focus {
 .measure__value { font: 600 1.45rem/1.1 var(--label); letter-spacing: .02em; }
 .detail__text, .plate__deck-text, .detail__question { font-size: 1rem; line-height: 1.5; }
 .detail__source { font-size: .73rem; }
-.ship__intro .lead { font-size: 1.05rem; }
 .detail__jump[aria-pressed="true"] { color: var(--ink); background: var(--yellow); }
 .detail__dot[aria-pressed="true"]::after { background: var(--yellow); border-color: var(--ink); }
 @media (min-width: 75em) {
@@ -2624,9 +2555,148 @@ textarea:focus {
 @media (max-width: 39.99em) {
   h1, .auth__card h1 { font-size: min(8vw, 2.25rem); }
   h2 { font-size: 1.45rem; }
-  .home__title { font-size: 9vw; }
   .teacher-card h2 { font-size: 1.35rem; }
-  .ship__intro h1 { font-size: 8.3vw; }
   .detail__title { font-size: 1.2rem; }
   .lead { font-size: 1.0625rem; }
+}
+
+/* Museumkop en navigatie */
+body { font-size: 1.25rem; }
+h1, h2, h3 { text-transform: none; }
+.site-header--overlay {
+  position: absolute;
+  inset: 0 0 auto;
+  background: transparent;
+  border: none;
+}
+.site-header__inner { gap: 1.4rem; }
+.brand { flex-shrink: 0; }
+.brand__name { font-size: 1.8rem; letter-spacing: -.025em; line-height: .96; }
+.brand__line { display: block; }
+.brand__star { font-size: .9em; }
+.public-nav, .site-nav { margin-left: auto; }
+.public-nav { display: flex; gap: 2rem; }
+.public-nav a, .site-nav__links a {
+  color: var(--paper);
+  font: 600 .95rem/1.4 var(--label);
+  letter-spacing: normal;
+  text-transform: none;
+  text-decoration: none;
+}
+.public-nav a:hover { text-decoration: underline; }
+.header-action, .btn {
+  border-radius: 100vw;
+  font: 800 .8rem/1.3 var(--heading);
+  letter-spacing: .045em;
+  text-transform: uppercase;
+}
+.header-action, .btn--primary {
+  background: var(--yellow);
+  color: var(--ink);
+  border: 0;
+}
+.header-action {
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding: .8rem 1.4rem;
+  text-decoration: none;
+}
+.header-action:hover { background: var(--paper); color: var(--ink); }
+.site-nav__logout {
+  border: none;
+  padding-inline: .25rem;
+  font: 600 .875rem/1.3 var(--body);
+  letter-spacing: normal;
+  text-transform: none;
+  text-decoration: underline;
+  text-underline-offset: .25em;
+}
+.site-nav__logout:hover { color: var(--paper); background: transparent; text-decoration-color: var(--yellow); }
+.site-nav__links, .site-nav { gap: 1.5rem; }
+.site-nav__user { padding-left: 1rem; }
+.site-nav__name strong { max-width: 8em; }
+@media (max-width: 63.99em) {
+  .site-header__inner { min-height: 78px; gap: 1rem; }
+  .brand__name { font-size: clamp(1.25rem, 6vw, 1.55rem); }
+  .menu-toggle { order: 3; }
+  .header-action { margin-left: auto; font-size: .7rem; padding: .68rem 1.05rem; }
+  .site-nav__user { padding-left: 0; }
+  .public-nav { display: none; }
+}
+@media (min-width: 64em) and (max-width: 74.99em) {
+  .site-nav__links a { font-size: .82rem; }
+  .brand__name { font-size: 1.45rem; }
+}
+.site-header:not(.site-header--overlay) .brand { margin-right: auto; }
+@media (max-width: 23em) {
+  .site-header__inner { gap: .45rem; }
+  .brand__name { font-size: 1.08rem; }
+  .header-action { font-size: .64rem; padding-inline: .8rem; }
+}
+
+/* Detail van de eigen modelopname, met een dubbele schuine overgang. */
+.home, .page:has(.ship) { padding-top: 0; }
+.museum-hero {
+  isolation: isolate;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 520px;
+  padding: 8rem max(5vw, (100% - 1300px)/2) 7rem;
+  background:
+    linear-gradient(180deg, rgb(0 0 0 / .52), transparent 38%),
+    linear-gradient(90deg, rgb(0 0 0 / .68), rgb(0 0 0 / .55) 60%, rgb(0 0 0 / var(--edge-shade, .16))),
+    url("../img/vigilantie-cutout.png") 55% 49% / max(143vw, 1650px) auto no-repeat,
+    linear-gradient(165deg, #947958, #e1c49b 55%, #785137);
+  color: var(--paper);
+  margin-bottom: 5rem;
+}
+.museum-hero::before, .museum-hero::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px;
+  background: var(--paper);
+  height: 70px;
+  clip-path: polygon(0 0,100% 100%,0 100%);
+}
+.museum-hero::before { height: 100px; opacity: .46; }
+.museum-hero h1 {
+  font: 800 clamp(3rem, 5.4vw, 5.5rem)/1.04 var(--heading);
+  letter-spacing: -.045em;
+  max-width: 16em;
+  text-wrap: balance;
+}
+.museum-hero p { margin: 1rem 0 0; font-size: 1.7rem; line-height: 1.35; text-wrap: balance; }
+.home > .container, .page:has(.ship) > .container { padding-inline: 5vw; }
+#ship-title, #keuze { scroll-margin-top: 2rem; }
+.plate-intro, .home .lead { max-width: 54rem; }
+.home .lead { text-wrap: balance; }
+.ship-name { white-space: nowrap; }
+.plate-intro h2 span {
+  display: block;
+  font: 600 .82rem/1.5 var(--label);
+  text-transform: uppercase;
+  color: var(--green);
+  letter-spacing: .16em;
+  margin-bottom: .45rem;
+}
+.plate-intro { margin-bottom: 2rem; }
+.plate-intro h2, .home h2 { font-size: 2.2rem; margin-bottom: .85rem; }
+.home .lead, .detail__text, .plate__deck-text { font-size: 1.25rem; font-style: normal; line-height: 1.6; }
+.detail__title { text-transform: none; }
+.site-footer { background: var(--green); color: var(--paper); border: none; }
+.site-footer p { color: inherit; }
+@media (min-width: 75em) and (max-height: 52em) {
+  .detail__text, .plate__deck-text { font-size: 1.125rem; line-height: 1.45; }
+}
+@media (max-width: 63.99em) {
+  .museum-hero { --edge-shade: .55; }
+}
+@media (max-width: 39.99em) {
+  .museum-hero { min-height: 530px; margin-bottom: 4rem; }
+  .museum-hero h1 { font-size: 12vw; }
+  .museum-hero p { font-size: 1.42rem; }
+  .plate-intro h2, .home h2 { font-size: 1.85rem; }
+  .plate-intro p, .home .lead, .detail__text { font-size: 1.125rem; }
 }
