@@ -5,9 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Het schip · Docent · Suriname Museum</title>
   <meta name="theme-color" content="#247C33">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800&amp;family=Open+Sans:ital,wght@0,400;0,600;1,400;1,600&amp;display=swap">
+  <link rel="icon" href="data:,">
+  <link rel="preload" href="models/vigilantie-preview.webp" as="image">
+  <link rel="preload" href="fonts/montserrat-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/ship.css">
   <script src="js/hotspots.js" defer></script>
   <script src="js/ship.js" defer></script>
   <script src="js/app.js" defer></script>
@@ -50,16 +52,36 @@
     <div class="container">
 
       <!-- De plaat: js/ship.js bouwt labels, rondjes, dekken en de lijst op uit js/hotspots.js -->
-      <section class="ship" data-ship aria-labelledby="ship-title">
+      <section class="ship" data-ship data-view="loading" aria-labelledby="ship-title">
         <header class="plate-intro">
           <h2 id="ship-title"><span>Plaat I —</span> Lengtedoorsnede</h2>
           <p>Kies een genummerd deel of een dek om te lezen wat daar gebeurde.</p>
         </header>
 
         <div class="plate" data-plate>
+          <div class="tools">
+            <div class="tools__switch" role="group" aria-label="Weergave">
+              <button type="button" data-mode="model" aria-pressed="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7L12 2Zm-9 5 9 5 9-5m-9 5v10"/></svg>3D-model</button>
+              <button type="button" data-mode="photo" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v16H3z M3 16l5-5 5 5 3-3 5 5 M16 8a1 1 0 1 0 0 .1"/></svg>Foto</button>
+            </div>
+            <span class="tools__hint" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11V4a1.5 1.5 0 0 1 3 0v7m0-4a1.5 1.5 0 0 1 3 0v4m0-3a1.5 1.5 0 0 1 3 0v4m0-2a1.5 1.5 0 0 1 3 0v5a7 7 0 0 1-7 7c-4 0-5-1-7-4l-4-6q1-3 4 0l2 2v-3"/></svg>Sleep om te draaien</span>
+            <div class="tools__actions" role="group" aria-label="Bediening 3D-model">
+              <button type="button" data-zoom="out" aria-label="Uitzoomen" title="Uitzoomen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+              <button type="button" data-zoom="in" aria-label="Inzoomen" title="Inzoomen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
+              <button type="button" data-reset aria-label="Terug naar het hele schip" title="Terug naar het hele schip"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1.5 7M4 4v6h6"/></svg></button>
+            </div>
+          </div>
           <div class="plate__figure">
             <div class="plate__stage" data-plate-stage>
-              <img class="plate__img plate__img--base" src="img/vigilantie-cutout.png" width="1471" height="632" fetchpriority="high"
+              <div class="model">
+                <canvas tabindex="0" aria-label="Driedimensionaal model van De Vigilantie" aria-describedby="model-help"></canvas>
+                <span class="sr-only" id="model-help">Sleep om te draaien of gebruik de pijltjestoetsen. Zoom met twee vingers of met plus en min. Met Home keer je terug naar het hele schip.</span>
+                <div class="model__poster">
+                  <img src="models/vigilantie-preview.webp" width="1200" height="400" alt="" fetchpriority="high">
+                  <progress max="1" value=".06" aria-label="3D-model laden"></progress>
+                </div>
+              </div>
+              <img class="plate__img plate__img--base" src="img/vigilantie-cutout.png" width="1471" height="632"
                    alt="Doorsnede van een houten model van het slavenschip De Vigilantie. Links een Nederlandse vlag. Bovenaan het dek met bemanningsleden. Daaronder het lage tussendek, waar kleine figuren van tot slaaf gemaakte mensen dicht op elkaar liggen. Onderin het ruim met rijen vaten. Het model staat op een houten voet.">
               <img class="plate__img plate__img--lit" src="img/vigilantie-cutout.png" width="1471" height="632" alt="" aria-hidden="true">
             </div>

@@ -57,10 +57,18 @@
 
   // De camera en de rondjes volgen dezelfde CSS-overgang. Ook bij een nieuwe
   // keuze halverwege een beweging neemt de browser de huidige positie over.
-  const FLIGHT = 1280;
-  const PAN = 1060;
+  const FLIGHT = 1220;
+  const PAN = 1170;
   const EASE = 'cubic-bezier(.22, .61, .28, 1)';
   let geometry;
+  let viewer;
+  const canvas = stage.querySelector('canvas');
+  const help = stage.querySelector('#model-help');
+  help.prepend(baseImage.alt + ' ');
+  const modelButton = root.querySelector('[data-mode="model"]');
+  const photoButton = root.querySelector('[data-mode="photo"]');
+  const actions = root.querySelector('.tools__actions');
+  const inModel = () => root.dataset.view === 'model';
 
   /* ==========================================================================
      Hulpjes
@@ -135,12 +143,16 @@
     marker.tabIndex = -1;
     marker.dataset.id = data.id;
     marker.setAttribute('aria-hidden', 'true');
+    marker.title = num + ' ' + data.label;
     marker.style.left = data.x + '%';
     marker.style.top = data.y + '%';
     marker.appendChild(el('span', 'marker__num', num));
     markerLayer.appendChild(marker);
 
     // Verwijslijn van label naar rondje
+    const dot = el('span', 'plate__dot');
+    markerLayer.appendChild(dot);
+    dot.addEventListener('click', () => choose(byId.get(data.id), marker));
     const line = el('div', 'leader');
     leaders.appendChild(line);
 
@@ -164,7 +176,7 @@
     jump.setAttribute('aria-pressed', 'false');
     index.appendChild(jump);
 
-    return { data, num, row, label, marker, line, entry, toggle, jump };
+    return { data, num, row, label, marker, dot, line, entry, toggle, jump };
   });
 
   // Dekken: haken links van het schip (breed) of keuzebalk (smal)
@@ -405,6 +417,13 @@
   // Eén projectie voor de foto, de knoppen, de maat en het uiteinde van de
   // lijn. Geen metingen of JavaScript-werk tijdens de camerabeweging.
   function frameShot(duration) {
+    if (inModel()) {
+      if (duration !== undefined) {
+        viewer.select(active?.data.id, deck, duration);
+        if (reducedMotion.matches) reveal(canvas, 0, 180);
+      }
+      return;
+    }
     const { width, height, left, top } = geometry;
     if (!width) return;
     const shot = view(width);
@@ -517,7 +536,8 @@
     if (wide.matches) layoutLabels(pr, sr);
     else detail.style.setProperty('--plate-height', pr.height + 'px');
     plate.style.setProperty('--flight', '0ms');
-    frameShot();
+    if (inModel()) viewer.resize(sr.width, sr.height);
+    else frameShot();
     if (resized && (active || deck)) keepInView();
   }
 
@@ -571,10 +591,12 @@
   // anders uit beeld valt. De camerabeweging blijft binnen de vaste plaat.
   function keepInView() {
     const rect = plate.getBoundingClientRect();
+    if (!wide.matches) detail.style.setProperty('--plate-height', rect.height + 'px');
     const available = wide.matches ? window.innerHeight : window.innerHeight - detail.offsetHeight;
     const bottom = wide.matches ? rect.bottom + Math.min(detail.offsetHeight, 285) : rect.bottom + 14;
-    if (rect.top >= -1 && bottom <= available + 1) return;
-    const target = wide.matches ? 0 : Math.max(0, available - rect.height - 14);
+    if (wide.matches && rect.top >= -1 && bottom <= available + 1) return;
+    const target = wide.matches ? 8 : Math.max(0, Math.min(12, available - rect.height - 14));
+    if (Math.abs(rect.top - target) < 1) return;
     window.scrollBy({ top: rect.top - target, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
   }
 
@@ -609,9 +631,9 @@
       root.dispatchEvent(new CustomEvent('ship:deckchange', { bubbles: true, detail: { deck: deck || 'alle' } }));
     }
 
-    illuminate();
+    if (!inModel()) illuminate();
     frameShot(duration);
-    renderDetail(selected ? Math.max(0, duration + (active ? 50 : -190)) : 150);
+    renderDetail(selected ? Math.max(0, duration - (inModel() ? 430 : 0)) : 150);
 
     status.textContent = active
       ? 'Fig. ' + active.num + ': ' + active.data.title + (wide.matches ? '. De beschrijving staat onder de plaat.' : '.')
@@ -626,10 +648,11 @@
 
   function dismiss() {
     const fallback = active && (wide.matches ? active.label : active.toggle);
-    const target = opener && opener.getClientRects().length ? opener : fallback;
+    const target = opener && opener.getClientRects().length && !opener.classList.contains('marker')
+      ? opener : fallback;
     const keyboard = document.activeElement.matches(':focus-visible');
     select(null, null);
-    if (target) target.focus({ preventScroll: !keyboard });
+    if (target) target.focus({ preventScroll: !keyboard || opener?.classList.contains('marker') });
     const plateY = plate.getBoundingClientRect().top + window.scrollY;
     if (overviewY <= plateY && window.scrollY - plateY < 40) {
       window.scrollTo({ top: overviewY, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
@@ -725,7 +748,110 @@
      Start
      ========================================================================== */
 
-  close.inert = true;
+  const byId = new Map(parts.map(p => [p.data.id, p]));
+  const loading = root.querySelector('progress');
+  // Houd op smalle schermen de nummers buiten de doorsnede. De kleine
+  // stippen aan het eind van de lijnen blijven op de echte 3D-posities.
+  const numbers = {
+    vlag:[.055,0], kajuit:[.22,0], bovendek:[.36,0], reis:[.50,0],
+    aandek:[.64,0], verzet:[.79,0], tussendek:[.22,1], scheiding:[.48,1],
+    ruim:[.65,1], schip:[.89,1]
+  };
+  function place(id, x, y, hidden) {
+    const p = byId.get(id);
+    const {width, height, left, top} = geometry;
+    const px = x * width, py = y * height;
+    const mobile = !wide.matches && !active && !deck;
+    if (deck && p.data.deck !== deck) hidden = true;
+    p.marker.classList.toggle('is-outside', hidden);
+    p.dot.hidden = hidden || !mobile;
+    if (hidden) {
+      p.line.hidden = true;
+      return;
+    }
+    const [column, bottom] = numbers[id];
+    const mx = mobile ? width * column : px;
+    const my = mobile ? (bottom ? height + 5 : -5) : py;
+    p.marker.style.transform = 'translate3d(' + mx + 'px,' + my + 'px,0) scale(var(--pin-scale,1))';
+    if (mobile) p.dot.style.transform = 'translate(' + px + 'px,' + py + 'px)';
+    if (!active && !deck) {
+      const anchor = mobile ? {x:left+mx, y:top+my} : p.anchor;
+      const dx = left + px - anchor.x, dy = top + py - anchor.y;
+      p.line.hidden = false;
+      p.line.style.transform = 'translate(' + anchor.x + 'px,' + anchor.y +
+        'px) rotate(' + Math.atan2(dy, dx) + 'rad) scaleX(' + Math.hypot(dx, dy) + ')';
+    }
+  }
+
+  function display(mode, intro = false) {
+    const model = mode === 'model';
+    root.dataset.view = mode;
+    modelButton.setAttribute('aria-pressed', String(mode !== 'photo'));
+    photoButton.setAttribute('aria-pressed', String(mode === 'photo'));
+    actions.inert = !model;
+    canvas.inert = !model;
+    if (viewer) viewer.show(model);
+    for (const p of parts) {
+      p.dot.hidden = true;
+      p.line.hidden = false;
+      p.line.style.cssText = '';
+    }
+    for (const node of [...deckButtons, measure]) node.style.transform = '';
+    pointer.getAnimations().forEach(a => a.cancel());
+    layout();
+    if (model) {
+      measure.classList.remove('is-hidden');
+      for (const node of [...deckButtons, measure]) node.style.removeProperty('--magnification');
+      viewer.select(active?.data.id, deck, intro && !active && !deck ? 1650 : 0, intro && !active && !deck);
+    } else if (mode === 'photo') illuminate();
+  }
+
+  function fallback() {
+    modelButton.disabled = true;
+    modelButton.title = '3D is niet beschikbaar. Je kunt de foto verkennen.';
+    display('photo');
+    status.textContent = modelButton.title;
+  }
+
+  async function loadViewer() {
+    if (editMode || location.protocol === 'file:' || !window.WebAssembly) return fallback();
+    try {
+      const context = canvas.getContext('webgl2', {alpha:true, antialias:true});
+      if (!context) return fallback();
+      canvas.addEventListener('webglcontextlost', fallback, {once:true});
+      const { createViewer } = await import('./ship-model.js');
+      loading.value = .12;
+      viewer = await createViewer({
+        canvas, context, place, ids:[...byId.keys()], reducedMotion,
+        progress(value) { loading.value = value; }
+      });
+      loading.value = 1;
+      if (root.dataset.view === 'loading') display('model', true);
+    } catch (error) {
+      fallback();
+      console.warn('3D-model niet beschikbaar', error);
+    }
+  }
+  function reset() {
+    if (active || deck) dismiss();
+    else if (inModel()) viewer.select(null, null, reducedMotion.matches ? 0 : FLIGHT);
+  }
+  modelButton.addEventListener('click', () => {
+    if (!inModel()) display(viewer ? 'model' : 'loading');
+  });
+  photoButton.addEventListener('click', () => display('photo'));
+  root.querySelector('[data-reset]').addEventListener('click', reset);
+  root.querySelectorAll('[data-zoom]').forEach(btn => btn.addEventListener('click', () => {
+    if (inModel()) viewer.zoom(btn.dataset.zoom === 'in' ? .8 : 1.25);
+  }));
+  canvas.addEventListener('keydown', e => {
+    if (e.key === 'Home') {
+      e.preventDefault();
+      reset();
+    }
+  });
+  actions.inert = canvas.inert = close.inert = true;
   renderDetail(0);
   layout();
+  loadViewer();
 })();
