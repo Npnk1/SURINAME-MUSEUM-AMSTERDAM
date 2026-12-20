@@ -1,67 +1,72 @@
 # De Vigilantie – 3D model: status
 
-Last update: 2026-12-20. Round 2 was stopped part-way on request. Everything in this folder is
-the **v2** state, built by `build_vigilantie.py` in Blender 5.3.1 through the Blender MCP.
+Last update: 2026-12-20, end of round 2 (three compare-and-fix rounds against `img/vigilantie.jpg`).
+Everything in this folder is built by `build_vigilantie.py` in Blender 5.3.1 through the Blender MCP.
 
 ## Files
 
 | File | What it is |
 | --- | --- |
 | `build_vigilantie.py` | Builds the whole scene from scratch (about 2 s). Source of truth. |
-| `vigilantie.blend` | The scene built by the script (0.6 MB, wood texture packed in). |
-| `vigilantie.glb` | Export for the browser: 1.84 MB, 119 nodes, 36 meshes, 24 materials, 1 shared JPEG texture (172 KB). No baked AO yet. |
-| `vigilantie-preview.png` | 2000×667 EEVEE render from the same angle as `img/vigilantie.jpg`. |
+| `vigilantie.blend` | The scene built by the script (0.64 MB, wood texture packed in, modifiers still live, no AO). |
+| `vigilantie.glb` | Export for the browser: 2.28 MB, 137 nodes, 36 meshes (figures, barrels and sacks are shared instances), 24 materials, 1 shared JPEG wood texture, baked AO as `COLOR_0` on 19 meshes. |
+| `vigilantie-preview.png` | 2000×667 EEVEE render from the photo angle, on white. |
 
 Rebuild in Blender (Scripting tab or the MCP):
 
 ```python
 p = r'...\models\build_vigilantie.py'
-G = {'__name__': '__main__', '__file__': p, 'DO_EXPORT': False}
-exec(open(p, encoding='utf-8').read(), G)
-G['render_preview'](r'...\models\vigilantie-preview.png')
-G['export_glb'](r'...\models\vigilantie.glb')
+exec(open(p, encoding='utf-8').read(), {'__name__': '__main__', '__file__': p, 'DO_EXPORT': True})
 ```
 
-`DO_EXPORT: True` also runs `bake_ao()` before the export. That function is **not tested yet**
-(see below), so this round the preview and the glb were made without it.
+With `DO_EXPORT: True` the script saves `vigilantie.blend`, renders the preview, bakes AO and writes the glb.
+The AO bake applies the modifiers of the hull and decks, so the .blend is saved before it; rebuild with
+`DO_EXPORT: False` afterwards if you want to keep working in a clean scene.
+`compare_with_photo(path)` puts a render under the museum photo in one image, for the next compare rounds.
 
-## Round 2: what is done
+## Round 2: done
 
-1. **Hull shape** – new parametric hull: sheer line rises toward bow and stern, rounded and
-   overhanging stern counter, bow that curves up from the keel into the stem, round bilge with
-   deadrise (the bottom is no longer flat). Keel, stem and sternpost follow the hull outline as one
-   piece. The hull colour bands (light / tween deck / hold) line up with the decks.
+1. **Hull shape**
+   - Bow: a round quarter-circle from the keel up into the stem (radius about 2.2 m, measured on the
+     photo), with the stem raking a little forward above it.
+   - Stern: a straight raked sternpost that turns slightly round at the top, like the photo; rounded in plan.
+   - Sheer: rises toward the stern (high taffrail, raised bulwark along the quarterdeck) and a little
+     toward the bow. Round bilge with deadrise, so the bottom is not flat.
+   - Decks, sheer and mast heights lowered to the photo's proportions. The tween deck keeps its
+     real 1.4 m free height (Z: hold 0.35, tween deck 1.85, main deck 3.35, forecastle 4.75, quarterdeck 5.0).
+   - Bowsprit and masts placed from the photo (main mast −1.56, foremast 6.9, bowsprit 40° up).
 2. **Look**
-   - Procedural wood texture (planks, grain, seams, knots), made with numpy in the script. One
-     tileable 1024² JPEG is shared by hull, decks, walls, beams, keel, barrels and stand; each
-     material tints it. Checked in the glb: the tint is exported as `baseColorFactor`, so the
-     browser shows the same colours.
-   - Warm museum lights (three area lights, warm white) and EEVEE with soft shadows.
-   - Separate, darker wood materials for the tween deck and the hold (decks and hull inside).
-   - glb is 1.84 MB, under the 5 MB target.
-3. **Figurehead** – the ball lion is replaced by a calm, seated, carved lion (smooth body, lobed
-   mane, tail) on a small pedestal on the head of the bow.
-4. **Figures** – all people use one material (`Figuur_Hout`, light carved wood); no colour
-   difference between crew and slaafgemaakten. The difference is only pose and place: crew stand
-   with hands behind the back on the decks; the tot slaaf gemaakte mensen lie in clear rows on the
-   two platforms of the tween deck (two per bay, head toward the hull side), not in a pile.
+   - Procedural wood texture (planks, grain, seams, knots): one tileable 1024² JPEG shared by hull, decks,
+     walls, beams, keel, barrels and stand, tinted per material (exported as `baseColorFactor`).
+   - Warmer amber/honey colours like the museum model; glossier, darker barrels and masts.
+   - Lighting: two warm, steep key lights so each deck shades the level under it (the tween deck and
+     hold get darker toward the back), a weak fill, and a narrow low light at tween-deck height so the
+     figures stay readable. EEVEE raytracing / fast GI give soft shadows and AO in the render.
+   - AO baked into vertex colours for the browser (distance 0.9 m, values 0.45–1.0). glb 2.28 MB.
+3. **Figurehead** – the ball lion is gone. A calm, seated, carved lion (heavy hindquarters, front legs
+   straight down, head forward, red with a gold mane) sits on a slim knee against the stem, under the
+   bowsprit, leaning with the stem.
+4. **Figures** – everyone uses one material (`Figuur_Hout`, light carved wood). The difference is only
+   pose and place: crew stand upright with hands behind the back on the quarterdeck and forecastle;
+   the tot slaaf gemaakte mensen stand and sit crowded in the waist and lie in the tween deck.
+   Tween deck: two clear rows, heads toward the hull: two per bay between the posts on the lower level,
+   one continuous row (0.45 m apart) on the shelf; where the hull gets too narrow toward bow and stern
+   the row continues lengthwise along the hull side. 56 slaafgemaakten and 8 crew in total.
 
-## Round 2: what is left
+## Still different from the photo / left to do
 
-- **Compare-and-fix rounds with the photo: 0 of the planned 2–3 done.** The v2 build was only
-  checked as a whole (it builds without errors and renders); no detail tuning yet.
-- **Lighting is still too bright and flat.** The tween deck and hold do not yet read as darker
-  and deeper than the decks above, although the darker materials are there. Needs lower light
-  inside the hull and/or stronger contact shadows.
-- **AO bake for the glb** – `bake_ao()` (Cycles AO into a vertex colour `AO`, exported as
-  `COLOR_0`) is written but never run. Test it, then check that the glb viewer uses `COLOR_0`
-  and that the size stays under 5 MB.
-- **Figurehead** – not checked up close. From the photo angle it still reads as a red-and-gold
-  blob; the shape and maybe the colours (painted vs. plain carved wood) need a review.
-- **Lying rows in the tween deck** are hard to see from the photo angle: small, partly behind
-  the posts, and washed out by the light. Check the spacing and visibility after the lighting fix.
-- **Group in the waist** (standing and sitting figures on the upper deck between the masts) has
-  not been reviewed against the photo for this round.
-- **Bow details** – the head (galjoen) bracket under the figurehead still looks boxy, and the
-  step in the sheer line at the end of the quarterdeck is abrupt.
-- **Final report** of what still differs from `img/vigilantie.jpg` (after the rounds above).
+- **Figures are deliberately unpainted.** In the museum model the crew wear white and green and the
+  enslaved people are painted dark with white cloths; here everyone is the same light wood (as asked).
+- **Fewer people.** The photo's tween deck holds more people, packed tighter and in mixed directions;
+  ours has 43 lying figures in regular rows and 13 in the waist (the photo has about 16 there).
+- **Tween deck is taller** than on the museum model (1.4 m real height vs about 1.2 m on the model),
+  so the main deck and everything above sit about 0.3 m higher relative to the keel.
+- **Figurehead** is a simplified seated lion; the museum lion is a painted, rampant lion that reaches up
+  to the bowsprit. Ours stands a bit further forward and leaves a gap under the bowsprit, and its knee
+  bracket is more visible.
+- **Hold** has fewer and smaller barrels (35, two layers) than the tightly packed hold in the photo.
+- **Smaller details** that are simplified or missing: stern transom carving, gun-port lids, the ladder
+  shapes, the warning sign (left out on purpose).
+- **Added on purpose** (not in the photo): Dutch flag on the stern and the dark wooden stand.
+- **Not checked in a browser.** The glb (with AO in `COLOR_0`) was only checked in Blender; the site does
+  not load it yet. If the AO looks too dark in the viewer, rebake with a higher `lift` in `bake_ao()`.

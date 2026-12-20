@@ -6,8 +6,9 @@
 #   exec(open(r'<pad>/models/build_vigilantie.py', encoding='utf-8').read(),
 #        {'__name__': '__main__', '__file__': r'<pad>/models/build_vigilantie.py', 'DO_EXPORT': True})
 # Het script maakt de scène eerst leeg en bouwt alles opnieuw op (romp, interieur, lading, figuren, licht, camera).
-# Met DO_EXPORT = True bakt het daarna ambient occlusion in vertexkleuren en schrijft het naast dit bestand:
-# vigilantie.glb, vigilantie-preview.png en vigilantie.blend.
+# Met DO_EXPORT = True slaat het daarna vigilantie.blend op, rendert vigilantie-preview.png, bakt ambient
+# occlusion in vertexkleuren (alleen voor de browser) en schrijft vigilantie.glb, allemaal naast dit bestand.
+# compare_with_photo(pad) zet een render onder de museumfoto (img/vigilantie.jpg) voor de vergelijkingsrondes.
 import bpy, bmesh, math, random, os
 import numpy as np
 from mathutils import Vector, Matrix
@@ -35,10 +36,13 @@ def reset():
         bpy.data.objects.remove(ob, do_unlink=True)
     for c in list(bpy.data.collections):
         bpy.data.collections.remove(c)
-    for blocks in (bpy.data.meshes, bpy.data.materials, bpy.data.lights, bpy.data.cameras, bpy.data.images):
+    # alles weg, ook blokken met een achtergebleven gebruiker (anders krijgen nieuwe meshes namen als 'Dek.001')
+    for blocks in (bpy.data.meshes, bpy.data.materials, bpy.data.lights, bpy.data.cameras):
         for b in list(blocks):
-            if b.users == 0:
-                blocks.remove(b)
+            blocks.remove(b, do_unlink=True)
+    for im in list(bpy.data.images):
+        if im.source in ('FILE', 'GENERATED'):
+            bpy.data.images.remove(im, do_unlink=True)
 
 
 reset()
@@ -166,20 +170,21 @@ def mat_wood(name, rgb, rough=0.62):
     return m
 
 
-mat_wood('Hout_Romp', (0.86, 0.62, 0.37))
-mat_wood('Hout_Romp_Tussendek', (0.62, 0.43, 0.25))
-mat_wood('Hout_Romp_Ruim', (0.47, 0.32, 0.18))
-mat_wood('Hout_Romp_Buiten', (0.76, 0.52, 0.29))
-mat_wood('Hout_Dek', (0.88, 0.68, 0.43))
-mat_wood('Hout_Dek_Tussendek', (0.66, 0.47, 0.28))
-mat_wood('Hout_Dek_Ruim', (0.50, 0.35, 0.20))
-mat_wood('Hout_Wand', (0.93, 0.77, 0.53))
-mat_wood('Hout_Balk', (0.68, 0.46, 0.25))
-mat_wood('Hout_Kiel', (0.64, 0.42, 0.22))
-mat_wood('Hout_Vat', (0.52, 0.27, 0.12), 0.5)
+# warm amber/honingkleurig zoals het museummodel; tussendek en ruim duidelijk donkerder
+mat_wood('Hout_Romp', (0.84, 0.56, 0.30))
+mat_wood('Hout_Romp_Tussendek', (0.56, 0.34, 0.17))
+mat_wood('Hout_Romp_Ruim', (0.40, 0.24, 0.12))
+mat_wood('Hout_Romp_Buiten', (0.78, 0.48, 0.24))
+mat_wood('Hout_Dek', (0.86, 0.62, 0.36))
+mat_wood('Hout_Dek_Tussendek', (0.60, 0.38, 0.20))
+mat_wood('Hout_Dek_Ruim', (0.44, 0.27, 0.14))
+mat_wood('Hout_Wand', (0.90, 0.68, 0.42))
+mat_wood('Hout_Balk', (0.70, 0.44, 0.22))
+mat_wood('Hout_Kiel', (0.66, 0.40, 0.19))
+mat_wood('Hout_Vat', (0.50, 0.22, 0.09), 0.32)
 mat_wood('Standaard_Hout', (0.22, 0.13, 0.08), 0.45)
-mat('Hout_Vat_Band', (0.24, 0.13, 0.06), 0.5)
-mat('Hout_Mast', (0.60, 0.30, 0.14), 0.42)
+mat('Hout_Vat_Band', (0.16, 0.08, 0.04), 0.45)
+mat('Hout_Mast', (0.58, 0.26, 0.11), 0.35)
 mat('Hout_Deur', (0.56, 0.36, 0.18))
 mat('Donker', (0.07, 0.05, 0.04), 0.8)
 mat('IJzer', (0.10, 0.10, 0.10), 0.5, 0.6)
@@ -450,30 +455,37 @@ class MB:
 
 # ------------------------------------------------------------------ rompvorm
 B = 3.55          # halve breedte (7,1 m)
-ZB = 2.8          # hoogte van de grootste breedte
-HTOP = 6.3
+ZB = 2.7          # hoogte van de grootste breedte
+HTOP = 5.9
 UA = 0.45         # breedste punt iets achter het midden
 
-# dekhoogtes (bovenkant)
-Z_RUIM = 0.45
-Z_TUSSEN = 2.0
-Z_OPPER = 3.5     # tussendek: 3.4 - 2.0 = 1.4 m vrije hoogte
-Z_ACHTER = 5.4
-Z_BAK = 5.0
+# dekhoogtes (bovenkant), afgelezen van de museumfoto; het tussendek houdt 1,4 m vrije hoogte
+Z_RUIM = 0.35
+Z_TUSSEN = 1.85
+Z_OPPER = 3.35    # tussendek: 3.35 - 0.10 - 1.85 = 1.4 m vrije hoogte
+Z_ACHTER = 5.0
+Z_BAK = 4.75
 X_ACHTERDEK_EIND = -2.35
 X_BAK_BEGIN = 3.75
+Z_VAST = 4.55     # tot hier vaste rijhoogtes in de romp; daarboven volgt de romp de zeeg
+Z_BOEGBEELD = 3.6  # bovenkant van de galjoensknie, waar de leeuw op staat
+
+# voorsteven: kwartcirkel uit de kiel (zoals op de foto), daarboven licht naar voren hellend
+X_STEVEN, R_STEVEN, Z_STEVEN, HELLING_STEVEN = 8.47, 2.17, 2.19, 0.22
 
 
 def x_aft(z):
-    """Achtersteven: schuine stevenbalk die boven overgaat in een ronde, overhangende wulf."""
+    """Achtersteven: schuin aflopende stevenbalk, bovenaan iets afgerond (bol)."""
     z = max(z, 0.0)
-    return -8.9 - 0.25 * z - 1.05 * max(0.0, (z - 2.4) / 3.4) ** 1.8
+    return -8.9 - 0.48 * z + 0.012 * z * z
 
 
 def x_fwd(z):
-    """Voorsteven: buigt vloeiend op uit de kiel en helt bovenaan naar voren."""
+    """Voorsteven: buigt in een ronde boog op uit de kiel en helt bovenaan iets naar voren."""
     z = max(z, 0.0)
-    return 8.4 + 1.05 * z ** 0.62
+    if z < Z_STEVEN:
+        return X_STEVEN + math.sqrt(max(0.0, R_STEVEN ** 2 - (Z_STEVEN - z) ** 2))
+    return X_STEVEN + R_STEVEN + HELLING_STEVEN * (z - Z_STEVEN)
 
 
 def f_sec(z):
@@ -516,14 +528,14 @@ XM = 1.2
 def sheer(X):
     """Zeeg: de bovenrand loopt vloeiend op naar achter en naar voren; langs het achterdek een verhoogde verschansing."""
     if X < XM:
-        z = 5.22 + 0.42 * ((XM - X) / 12.0) ** 2
+        z = 4.80 + 0.70 * ((XM - X) / 12.5) ** 2
     else:
-        z = 5.22 + 0.40 * ((X - XM) / 9.8) ** 2
+        z = 4.80 + 0.20 * ((X - XM) / 10.2) ** 2
     return z + 0.30 * smooth01(-1.8, -2.9, X)
 
 
 def col_top(u):
-    zt = 5.5
+    zt = 5.0
     for _ in range(8):
         Xt = x_aft(zt) + u * (x_fwd(zt) - x_aft(zt))
         zt = sheer(Xt)
@@ -547,7 +559,7 @@ def hull_z_at(X, y):
 ROWS = sorted(set([0.0, 0.05, 0.13, 0.25, 0.35, Z_RUIM]
                   + [round(Z_RUIM + (Z_TUSSEN - 0.1 - Z_RUIM) * k / 7, 4) for k in range(1, 8)] + [Z_TUSSEN]
                   + [round(Z_TUSSEN + (Z_OPPER - 0.1 - Z_TUSSEN) * k / 6, 4) for k in range(1, 7)] + [Z_OPPER]
-                  + [round(Z_OPPER + (5.0 - Z_OPPER) * k / 6, 4) for k in range(1, 7)]))
+                  + [round(Z_OPPER + (Z_VAST - Z_OPPER) * k / 5, 4) for k in range(1, 6)]))
 
 
 # ------------------------------------------------------------------ romp
@@ -558,7 +570,7 @@ def build_hull():
     for i in range(NU + 1):
         u = i / NU
         zt = col_top(u)
-        zs = ROWS + [5.0 + (zt - 5.0) * k / 3 for k in range(1, 4)]
+        zs = ROWS + [Z_VAST + (zt - Z_VAST) * k / 3 for k in range(1, 4)]
         girth = 0.0
         prev = None
         for j, z in enumerate(zs):
@@ -634,27 +646,15 @@ def build_keel():
     mb.box(xa, xb, 0.18, 0.24, 0.22, 0.36, 1)
     mb.build('Romp_Spanten', ['Hout_Kiel', 'Donker'], C_ROMP)
 
-    # galjoen (knie onder het boegbeeld): gebogen balk van de voorsteven naar voren
-    zk = 2.5
-    P0 = Vector((x_fwd(zk) - 0.05, zk))
-    P1 = Vector((x_fwd(zk) + 0.75, zk + 0.45))
-    P2 = Vector((11.95, 4.08))
-    curve = []
-    for k in range(10):
-        t = k / 9
-        curve.append(P0 * (1 - t) ** 2 + P1 * 2 * t * (1 - t) + P2 * t * t)
+    # galjoensknie: slanke, naar boven uitlopende knie voor op de voorsteven, waar het boegbeeld op staat
     pairs = []
-    for i, p in enumerate(curve):
-        a = curve[max(i - 1, 0)]
-        b = curve[min(i + 1, len(curve) - 1)]
-        t = (b - a).normalized()
-        N = Vector((t.y, -t.x))
-        dep = 0.42 * (1 - i / 9) + 0.2
-        o = p + N * dep
-        pairs.append(((p.x, p.y), (o.x, o.y)))
+    n = 12
+    for k in range(n + 1):
+        t = k / n
+        z = 2.0 + (Z_BOEGBEELD - 2.0) * t
+        pairs.append(((x_fwd(z) + 0.22 + 0.85 * t ** 1.8, z), (x_fwd(z) + 0.1, z)))
     mb = MB()
-    mb.ribbon(pairs, -0.12, 0.12, 0)
-    mb.box(11.0, 12.05, -0.24, 0.24, 3.98, 4.16, 0)        # voetstuk van het boegbeeld
+    mb.ribbon(pairs, -0.11, 0.11, 0)
     mb.build('Romp_Galjoen', ['Hout_Kiel'], C_ROMP)
 
 
@@ -762,7 +762,7 @@ mb.build('Trappen', ['Hout_Balk'], C_INT)
 # slaapplatforms in het tussendek: twee lagen langs de wand
 Z_LAAG1 = Z_TUSSEN + 0.12
 Z_LAAG2 = Z_TUSSEN + 0.77
-Y_LAAG1, Y_LAAG2 = 1.15, 1.72
+Y_LAAG1, Y_LAAG2 = 0.95, 1.45
 deck('Tussendek_Platform_Onder', Z_LAAG1, 0.06, -8.9, 9.0, y_in=Y_LAAG1, coll=C_INT, mat_name='Hout_Dek_Tussendek')
 deck('Tussendek_Platform_Boven', Z_LAAG2, 0.06, -8.9, 9.0, y_in=Y_LAAG2, coll=C_INT, mat_name='Hout_Dek_Tussendek')
 POST_DX = 1.15
@@ -927,15 +927,15 @@ def mast(name, X, z0, z1, r0, r1, collars=(), bands=()):
     return mb.build(name, ['Hout_Mast', 'IJzer'], C_TUIG, uv=None)
 
 
-mast('Mast_Grootmast', -1.56, Z_RUIM, 6.85, 0.23, 0.2,
-     collars=((Z_OPPER, Z_OPPER + 0.14, 0.31), (Z_TUSSEN, Z_TUSSEN + 0.1, 0.29)), bands=(1.2, 2.9, 4.4, 5.6))
-mast('Mast_Fokkemast', 6.79, Z_RUIM, 6.85, 0.24, 0.21,
+mast('Mast_Grootmast', -1.56, Z_RUIM, 6.45, 0.23, 0.2,
+     collars=((Z_OPPER, Z_OPPER + 0.14, 0.31), (Z_TUSSEN, Z_TUSSEN + 0.1, 0.29)), bands=(1.1, 2.7, 4.2, 5.4))
+mast('Mast_Fokkemast', 6.9, Z_RUIM, 6.45, 0.24, 0.21,
      collars=((Z_BAK, Z_BAK + 0.14, 0.32), (Z_OPPER, Z_OPPER + 0.1, 0.3), (Z_TUSSEN, Z_TUSSEN + 0.1, 0.3)),
-     bands=(1.2, 2.9, 4.2, 5.8))
-mast('Mast_Snauwmast', -2.15, Z_TUSSEN, 6.1, 0.1, 0.085, bands=(4.6, 5.5))
+     bands=(1.1, 2.7, 4.0, 5.6))
+mast('Mast_Snauwmast', -2.15, Z_TUSSEN, 5.75, 0.1, 0.085, bands=(4.4, 5.2))
 
 mb = MB()
-p0, p1 = Vector((7.8, 0, 3.45)), Vector((12.75, 0, 7.6))
+p0, p1 = Vector((7.8, 0, 3.1)), Vector((13.0, 0, 7.3))
 mb.cyl(p0, p1, 0.26, 0.16, seg=16, mi=0)
 mb.sphere(p1, 0.16, seg=16, rings=6, mi=0)
 for t in (0.55, 0.75, 0.9):
@@ -948,7 +948,7 @@ mb.build('Boegspriet', ['Hout_Mast', 'IJzer'], C_TUIG, uv=None)
 ZT_ACHTER = col_top(0.0)
 mb = MB()
 s0 = Vector((x_aft(ZT_ACHTER) + 0.25, 0, ZT_ACHTER - 0.35))
-s1 = s0 + Vector((-0.42, 0, 2.5))
+s1 = s0 + Vector((-0.34, 0, 2.05))
 mb.cyl(s0, s1, 0.045, 0.035, seg=8)
 mb.sphere(s1 + Vector((0, 0, 0.05)), 0.07, seg=8, rings=5, mi=1)
 mb.build('Vlaggenstok', ['Hout_Mast', 'Leeuw_Goud'], C_TUIG, uv=None)
@@ -974,34 +974,37 @@ mb.add(verts, faces, mis, True)
 mb.build('Vlag_Nederland', ['Vlag_Rood', 'Vlag_Wit', 'Vlag_Blauw'], C_TUIG, recalc=False, uv=None)
 
 # ------------------------------------------------------------------ boegbeeld: rustige, gesneden leeuw
-# Zittende leeuw die rustig vooruit kijkt; gladde, gesneden vormen (subdivision), rood met gouden manen.
+# Rechtop zittende leeuw tegen de voorsteven, onder de boegspriet (zoals op het museummodel), maar rustig:
+# zware achterhand op de knie, voorpoten recht omlaag, kop recht vooruit. Gladde, gesneden vormen
+# (subdivision), rood met gouden manen. Leunt mee met de helling van de steven.
 mb = MB()
 n0 = len(mb.v)
-body = [((0.02, 0, 0.16), (0.35, 0, 1), 0.25, 0.26),
-        ((0.10, 0, 0.40), (0.4, 0, 1), 0.26, 0.27),
-        ((0.22, 0, 0.64), (0.5, 0, 1), 0.23, 0.24),
-        ((0.34, 0, 0.84), (0.6, 0, 1), 0.22, 0.22),
-        ((0.44, 0, 1.0), (0.7, 0, 1), 0.16, 0.16)]
-mb.loft(body, seg=10, mi=0)
-head = [((0.44, 0, 1.17), (1, 0, 0.05), 0.12, 0.13),
-        ((0.55, 0, 1.19), (1, 0, 0.0), 0.165, 0.17),
-        ((0.67, 0, 1.18), (1, 0, -0.1), 0.15, 0.15),
-        ((0.78, 0, 1.13), (1, 0, -0.25), 0.1, 0.1),
-        ((0.85, 0, 1.11), (1, 0, -0.25), 0.075, 0.07)]
-mb.loft(head, seg=10, mi=0)
-mb.torus((0.5, 0, 1.12), (0.78, 0, 0.62), 0.24, 0.12, segR=24, segr=8, lobes=8, amp=0.28, mi=1)   # manen
+UP = (0, 0, 1)
+mb.sphere((-0.06, 0, 0.33), 0.34, seg=14, rings=8, scale=(1.0, 0.82, 0.95), mi=0)               # achterhand
+mb.loft([((-0.04, 0, 0.40), UP, 0.26, 0.29),
+         ((0.0, 0, 0.70), UP, 0.23, 0.26),
+         ((0.06, 0, 0.95), UP, 0.24, 0.28),
+         ((0.08, 0, 1.15), UP, 0.21, 0.23),
+         ((0.09, 0, 1.28), UP, 0.15, 0.16)], seg=14, mi=0)                              # romp
+mb.loft([((0.0, 0, 1.42), (1, 0, 0.05), 0.16, 0.17),
+         ((0.13, 0, 1.45), (1, 0, -0.05), 0.19, 0.19),
+         ((0.27, 0, 1.41), (1, 0, -0.2), 0.15, 0.15),
+         ((0.37, 0, 1.36), (1, 0, -0.3), 0.10, 0.10),
+         ((0.42, 0, 1.34), (1, 0, -0.3), 0.07, 0.07)], seg=14, mi=0)                    # kop
+mb.torus((0.06, 0, 1.40), (1, 0, 0.15), 0.24, 0.15, segR=28, segr=8, lobes=10, amp=0.3, mi=1)  # manen om de kop
+mb.torus((0.09, 0, 1.20), (1, 0, 0.8), 0.2, 0.12, segR=24, segr=8, lobes=9, amp=0.25, mi=1)    # manen op de borst
 for sy in (-1, 1):
-    mb.loft([((0.4, sy * 0.13, 0.78), (0.15, 0, -1), 0.08, 0.085),
-             ((0.46, sy * 0.13, 0.42), (0.12, 0, -1), 0.07, 0.07),
-             ((0.5, sy * 0.13, 0.1), (0.1, 0, -1), 0.065, 0.065)], seg=8, mi=0)          # voorpoten
-    mb.sphere((0.55, sy * 0.13, 0.05), 0.075, seg=8, rings=5, scale=(1.5, 1, 0.65), mi=0)  # klauwen
-    mb.sphere((0.08, sy * 0.19, 0.24), 0.22, seg=10, rings=6, scale=(1.1, 0.42, 0.95), mi=0)  # achterhand
-    mb.sphere((0.32, sy * 0.2, 0.05), 0.07, seg=8, rings=5, scale=(1.5, 1, 0.65), mi=0)
-mb.loft([((-0.12, 0.0, 0.1), (0.2, 1, 0), 0.04, 0.04),
-         ((0.1, 0.25, 0.04), (1, 0.3, 0), 0.04, 0.04),
-         ((0.38, 0.3, 0.04), (1, 0, 0), 0.035, 0.035)], seg=6, mi=0)                       # staart
-mb.sphere((0.42, 0.3, 0.05), 0.06, seg=8, rings=5, mi=1)
-mb.xform(n0, Matrix.Translation((11.3, 0, 4.16)) @ Matrix.Rotation(-8 * D2R, 4, 'Y') @ Matrix.Scale(1.2, 4))
+    mb.loft([((0.16, sy * 0.14, 1.02), (0.15, 0, -1), 0.085, 0.09),
+             ((0.24, sy * 0.13, 0.55), (0.1, 0, -1), 0.07, 0.075),
+             ((0.29, sy * 0.13, 0.12), (0.1, 0, -1), 0.068, 0.07)], seg=10, mi=0)     # voorpoot, recht omlaag
+    mb.sphere((0.34, sy * 0.13, 0.06), 0.085, seg=10, rings=6, scale=(1.45, 1, 0.7), mi=0)      # klauw voor
+    mb.sphere((0.16, sy * 0.25, 0.07), 0.08, seg=10, rings=6, scale=(1.6, 0.9, 0.75), mi=0)     # klauw achter
+mb.loft([((-0.36, 0.08, 0.14), (0.4, 1, -0.2), 0.045, 0.045),
+         ((-0.12, 0.33, 0.06), (1, 0.4, 0), 0.04, 0.04),
+         ((0.08, 0.36, 0.06), (1, 0, 0.1), 0.036, 0.036)], seg=8, mi=0)                # staart om de voeten
+mb.sphere((0.13, 0.36, 0.07), 0.06, seg=8, rings=5, mi=1)
+mb.xform(n0, Matrix.Translation((x_fwd(Z_BOEGBEELD) + 0.66, 0, Z_BOEGBEELD))
+         @ Matrix.Rotation(12 * D2R, 4, 'Y') @ Matrix.Scale(1.2, 4))
 leeuw = mb.build('Boegbeeld_Leeuw', ['Leeuw_Rood', 'Leeuw_Goud'], C_UIT, uv=None)
 sd = leeuw.modifiers.new('Glad', 'SUBSURF')
 sd.levels = 2
@@ -1123,8 +1126,8 @@ def fig_mesh(kind):
     elif kind == 'liggend':         # op de rug, armen dicht tegen het lichaam
         for sx in (-1, 1):
             mb.cyl((sx * 0.08, 0, 0.0), (sx * 0.08, 0, 0.80), 0.062, 0.078, seg=8)
-            mb.cyl((sx * 0.2, 0, 1.30), (sx * 0.2, 0.0, 0.80), 0.05, 0.042, seg=8)
-            mb.sphere((sx * 0.2, 0.0, 0.77), 0.045, seg=6, rings=4)
+            mb.cyl((sx * 0.19, 0, 1.30), (sx * 0.18, 0.0, 0.80), 0.05, 0.042, seg=8)
+            mb.sphere((sx * 0.18, 0.0, 0.77), 0.045, seg=6, rings=4)
         torso_head(0.0, 0.0)
     elif kind == 'bemanning':       # rechtop, benen iets uit elkaar, handen op de rug
         for sx in (-1, 1):
@@ -1175,18 +1178,35 @@ for (X, y, z, rz) in ((-0.2, 0.6, Z_OPPER, -5), (3.5, 1.9, Z_OPPER, 0),
                       (5.1, 2.0, Z_BAK, 0), (5.65, 1.3, Z_BAK, -10), (7.7, 1.5, Z_BAK, 5)):
     person(ME_BEMANNING, True, (X, y, z), (0, 0, rz))
 
-# tussendek: in nette rijen op de twee lagen platforms, hoofd naar de scheepswand, schouder aan schouder
+# tussendek: in nette rijen op de twee lagen platforms, hoofd naar de scheepswand, schouder aan schouder.
+# Onderste laag: twee per vak tussen de staanders; bovenste laag: één doorlopende rij met vaste tussenruimte.
+# Waar de romp naar voren en achteren te smal wordt, loopt de rij door in de lengte, langs de scheepswand.
 LEN = 1.62 * FIG_SCALE
 HALF_T = 0.118 * FIG_SCALE
-for zs, y_min in ((Z_LAAG1, Y_LAAG1 + 0.05), (Z_LAAG2, Y_LAAG2 + 0.1)):
-    for X in BAYS:
-        for off in (0.31, 0.84):
-            Xp = X + off
-            y_head = min(half_w(Xp - 0.25, zs + 0.18), half_w(Xp + 0.25, zs + 0.18)) - 0.1
-            y_feet = y_head - LEN
-            if y_feet < y_min:
-                continue
-            person(ME_LIGGEND, False, (Xp, y_feet, zs + HALF_T), (-90, 0, 0))
+RIJ_ONDER = [X + off for X in BAYS for off in (0.31, 0.84)]
+RIJ_BOVEN = [-8.45 + 0.45 * k for k in range(40)]
+for zs, y_min, y_langs, xs in ((Z_LAAG1, Y_LAAG1 + 0.1, Y_LAAG2 + 0.3, RIJ_ONDER),
+                                (Z_LAAG2, Y_LAAG2 + 0.1, Y_LAAG2 + 0.3, RIJ_BOVEN)):
+    dwars = []
+    for Xp in xs:
+        if Xp > 9.0:
+            continue
+        y_head = min(half_w(Xp - 0.25, zs + 0.18), half_w(Xp + 0.25, zs + 0.18)) - 0.1
+        y_feet = y_head - LEN
+        if y_feet < y_min:
+            continue
+        dwars.append(Xp)
+        person(ME_LIGGEND, False, (Xp, y_feet, zs + HALF_T), (-90, 0, 0))
+    if not dwars:
+        continue
+    # in de lengte (hoofd naar de boeg), voorbij beide uiteinden van de dwarse rij
+    for richting, xf in ((1, dwars[-1] + 0.35), (-1, dwars[0] - 0.35 - LEN)):
+        while True:
+            yc = min(half_w(xf, zs + 0.18), half_w(xf + LEN, zs + 0.18)) - 0.3
+            if yc < y_langs:
+                break
+            person(ME_LIGGEND, False, (xf, yc, zs + HALF_T), (-90, 0, -90))
+            xf += richting * (LEN + 0.15)
 
 # ------------------------------------------------------------------ standaard (donker hout)
 mb = MB()
@@ -1209,8 +1229,8 @@ for Xc in (-5.2, 5.0):
 mb.build('Standaard', ['Standaard_Hout'], C_STAND)
 
 # ------------------------------------------------------------------ licht, camera, render
-WORLD_LIGHT = 0.22
-EXPOSURE = -0.6
+WORLD_LIGHT = 0.08
+EXPOSURE = -0.75
 sc = bpy.context.scene
 for eng in ('BLENDER_EEVEE', 'BLENDER_EEVEE_NEXT'):
     try:
@@ -1268,15 +1288,18 @@ def area(name, loc, target, size, size_y, energy, color=(1, 1, 1)):
     return ob
 
 
-# warm museumlicht: twee grote zachte lampen schuin van boven, weinig vullicht, zodat de lagere dekken donkerder zijn
-area('Licht_Hoofd', (-7, -14, 15), (-1, 1.5, 3), 9, 5, 9000, (1.0, 0.84, 0.66))
-area('Licht_Rechts', (9, -13, 13), (2, 1.5, 3), 8, 4, 5200, (1.0, 0.87, 0.72))
-area('Licht_Vul', (0, -22, 3.5), (0, 1.5, 3), 18, 4, 1600, (0.92, 0.94, 1.0))
+# warm museumlicht: twee zachte lampen steil van boven, zodat elk dek schaduw werpt in de laag eronder
+# (tussendek en ruim worden achterin donker); een zwak, laag vullicht houdt de figuren leesbaar
+area('Licht_Hoofd', (-4, -7, 19), (-0.5, 1.5, 2.5), 5, 3, 11000, (1.0, 0.80, 0.56))
+area('Licht_Rechts', (7, -8, 17), (2, 1.5, 2.5), 4, 3, 5000, (1.0, 0.83, 0.62))
+area('Licht_Vul', (0, -22, 2.6), (0, 1.5, 3), 18, 4, 1000, (0.92, 0.94, 1.0))
+# smalle, lage strook op tussendekhoogte: de lichte figuren op de platforms blijven leesbaar tegen het donkere hout
+area('Licht_Tussendek', (0, -12, 2.45), (0, 2.0, 2.3), 22, 0.8, 700, (1.0, 0.85, 0.65))
 
 cam_d = bpy.data.cameras.new('Camera_Foto')
 cam = bpy.data.objects.new('Camera_Foto', cam_d)
 C_LICHT.objects.link(cam)
-W_, DIST, EYE_Z, CX, CZ = 28.4, 24.0, 5.8, 0.1, 3.6
+W_, DIST, EYE_Z, CX, CZ = 27.4, 24.0, 5.8, 0.6, 3.25
 cam.location = (CX, -DIST, EYE_Z)
 cam.rotation_euler = (math.pi / 2, 0, 0)
 cam_d.sensor_fit = 'HORIZONTAL'
@@ -1297,8 +1320,9 @@ AO_OBJECTS = ('Romp_Huid', 'Romp_Kiel_en_Stevens', 'Romp_Spanten', 'Romp_Galjoen
               'Luik_Rooster', 'Relingen', 'Standaard')
 
 
-def bake_ao(names=AO_OBJECTS, samples=64, dist=1.6, lift=0.3):
-    """Bakt ambient occlusion in een vertexkleur 'AO' (alleen gebruikt in de glTF, voor de browser)."""
+def bake_ao(names=AO_OBJECTS, samples=64, dist=0.9, lift=0.45):
+    """Bakt ambient occlusion in een vertexkleur 'AO' (alleen gebruikt in de glTF, voor de browser).
+    Let op: past de modifiers van deze objecten toe. Sla de .blend dus vóór het bakken op."""
     sc = bpy.context.scene
     prev = sc.render.engine
     sc.render.engine = 'CYCLES'
@@ -1314,9 +1338,9 @@ def bake_ao(names=AO_OBJECTS, samples=64, dist=1.6, lift=0.3):
             old = ob.data
             ob.modifiers.clear()
             ob.data = new
-            new.name = name
             if old.users == 0:
                 bpy.data.meshes.remove(old)
+            new.name = name
         me = ob.data
         attr = me.color_attributes.get('AO') or me.color_attributes.new('AO', 'FLOAT_COLOR', 'POINT')
         me.color_attributes.active_color = attr
@@ -1356,19 +1380,56 @@ def export_glb(path):
     bpy.ops.export_scene.gltf(**kw)
 
 
+def _load_pixels(path, w=None, h=None):
+    im = bpy.data.images.load(path, check_existing=False)
+    if w and h:
+        im.scale(w, h)
+    W_, H_ = im.size
+    a = np.array(im.pixels[:], dtype=np.float32).reshape(H_, W_, 4)
+    bpy.data.images.remove(im)
+    return a
+
+
+def _save_pixels(a, path):
+    h, w = a.shape[:2]
+    im = bpy.data.images.new('tmp_px', w, h, alpha=True)
+    im.pixels.foreach_set(a.ravel())
+    im.filepath_raw = path
+    im.file_format = 'PNG'
+    im.save()
+    bpy.data.images.remove(im)
+
+
 def render_preview(path, samples=96):
+    """Rendert met transparante achtergrond en legt het resultaat op wit (zoals de museumfoto)."""
     sc = bpy.context.scene
     sc.eevee.taa_render_samples = samples
     sc.render.image_settings.file_format = 'PNG'
-    sc.render.image_settings.color_mode = 'RGB'
-    sc.render.film_transparent = False
+    sc.render.image_settings.color_mode = 'RGBA'
+    sc.render.film_transparent = True
     sc.render.filepath = path
     bpy.ops.render.render(write_still=True)
+    a = _load_pixels(path)
+    al = a[..., 3:4]
+    a[..., :3] = a[..., :3] * al + (1.0 - al)
+    a[..., 3] = 1.0
+    _save_pixels(a, path)
+
+
+def compare_with_photo(out_path, photo_path=None, samples=24, w=1400):
+    """Hulpmiddel voor de vergelijkingsrondes: render (onder) en museumfoto (boven) in één beeld."""
+    photo_path = photo_path or os.path.join(os.path.dirname(MODELS_DIR or '.'), 'img', 'vigilantie.jpg')
+    h = int(round(w * 667 / 2000))
+    tmp = os.path.join(bpy.app.tempdir, 'vergelijk_render.png')
+    render_preview(tmp, samples)
+    out = np.concatenate([_load_pixels(tmp, w, h), _load_pixels(photo_path, w, h)], axis=0)
+    _save_pixels(out, out_path)
+    return out_path
 
 
 if DO_EXPORT and MODELS_DIR:
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(MODELS_DIR, 'vigilantie.blend'), compress=True)
     render_preview(os.path.join(MODELS_DIR, 'vigilantie-preview.png'))
     bake_ao()
     export_glb(os.path.join(MODELS_DIR, 'vigilantie.glb'))
-    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(MODELS_DIR, 'vigilantie.blend'), compress=True)
-    print('geëxporteerd naar', MODELS_DIR)
+    print('geëxporteerd naar', MODELS_DIR, '(de .blend is opgeslagen vóór het bakken)')
