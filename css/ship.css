@@ -180,7 +180,10 @@
   .tools { padding-block: .5rem; }
   .detail__text, .plate__deck-text, .detail__question { font-size: 1rem; line-height: 1.48; }
   .detail__page { padding-bottom: 1rem; }
-  .detail { height: max(42dvh, calc(100dvh - var(--plate-height, 40dvh) - 2rem)); }
+  /* Laat ook op een tablet in liggende stand de dekknoppen vrij. */
+  .detail { height: calc(100dvh - var(--plate-height, 40dvh) - min(4dvh, 2rem)); }
+  .ship.has-selection .plate__figure { padding-block: clamp(.6rem, 5svh - 1rem, 1.5rem); }
+  .ship.has-selection .plate__stage { width: min(100%, 83svh, max(44svh, 132svh - 22rem)); }
   .plate__stage { width: min(100%, 83svh); }
 }
 @media (max-width: 42em) {
@@ -203,7 +206,7 @@
   }
   .ship:not(.has-selection)[data-view=model] .plate__figure::after { visibility: visible; }
   .ship:not(.has-selection):not([data-view=photo]) .plate__figure { padding-bottom: 3.75rem; }
-  .ship.has-selection .plate__figure { padding-block: 1.5rem; }
+
   .tools button { font-size: .8rem; min-width: 37px; height: 37px; gap: .33rem; }
   .tools__switch button { padding-inline: .7rem; }
   .tools__actions { margin: 0; gap: .25rem; }
@@ -260,5 +263,5 @@
 @media (max-height: 32em) and (max-width: 74.99em) {
   .ship.has-selection .plate__figure { padding-block: .4rem; }
   .ship.has-selection .plate__stage { width: min(100%, 64svh); }
-  .ship.has-selection .detail { height: 41dvh; }
+  .ship.has-selection .detail { height: min(41dvh, 100dvh - var(--plate-height) - .25rem); }
 }
