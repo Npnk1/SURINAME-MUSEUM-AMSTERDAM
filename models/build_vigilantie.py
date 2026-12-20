@@ -1119,15 +1119,27 @@ def fig_mesh(kind):
     mb = MB()
 
     def torso_head(head_fwd=0.0, head_drop=0.0):
-        mb.cyl((0, 0, 0.76), (0, 0, 1.33), 0.155, 0.19, seg=12, squash=(1, 0.62, 1))
-        mb.sphere((0, 0, 1.33), 0.19, seg=12, rings=4, scale=(1, 0.62, 0.35))
+        # Zacht afgeronde heupen en schouders, zoals bij de liggende figuren.
+        mb.loft([((0, 0, z), (0, 0, 1), d, b) for z, d, b in (
+            (0.735, 0.083, 0.129), (0.815, 0.112, 0.163), (0.99, 0.086, 0.132),
+            (1.19, 0.116, 0.175), (1.29, 0.105, 0.19), (1.345, 0.078, 0.147),
+            (1.38, 0.053, 0.067))], seg=12)
         mb.cyl((0, 0, 1.36), (0, -head_fwd * 0.5, 1.43 - head_drop * 0.5), 0.05, seg=8)
         mb.sphere((0, -head_fwd, 1.50 - head_drop), 0.105, seg=10, rings=7, scale=(0.9, 0.95, 1.12))
 
+    def been(sx, spreiding):
+        mb.loft([((sx * x, y, z), (0, 0, 1), d, b) for x, y, z, d, b in (
+            (spreiding, 0, 0.045, 0.048, 0.044), (spreiding, 0.005, 0.13, 0.037, 0.037),
+            (0.095, 0.017, 0.30, 0.062, 0.057), (0.092, -0.015, 0.46, 0.057, 0.051),
+            (0.084, 0, 0.72, 0.094, 0.074), (0.080, 0, 0.81, 0.089, 0.070))], seg=8)
+        mb.sphere((sx * spreiding, -0.05, 0.049), 0.05, seg=8, rings=5, scale=(1.03, 2.12, 0.97))
+
     if kind == 'staand':            # staat stil, armen langs het lichaam, hoofd licht gebogen
         for sx in (-1, 1):
-            mb.cyl((sx * 0.085, 0, 0.0), (sx * 0.08, 0, 0.80), 0.062, 0.078, seg=8)
-            mb.cyl((sx * 0.21, 0, 1.30), (sx * 0.23, -0.02, 0.80), 0.052, 0.042, seg=8)
+            been(sx, 0.085)
+            mb.loft([((sx * x, y, z), (0, 0, 1), r, r) for x, y, z, r in (
+                (0.23, -0.02, 0.80, 0.034), (0.22, 0.015, 1.0, 0.047),
+                (0.2, 0, 1.25, 0.057), (0.183, 0, 1.30, 0.043))], seg=8)
             mb.sphere((sx * 0.23, -0.02, 0.77), 0.045, seg=6, rings=4)
         torso_head(0.05, 0.03)
     elif kind in ('liggend', 'liggend_gebogen'):
@@ -1174,7 +1186,7 @@ def fig_mesh(kind):
             mb.xform(0, Matrix.Translation((1.75, 0, 0)) @ Matrix.Diagonal((-1, 1, 1, 1)))
     elif kind == 'bemanning':       # rechtop, benen iets uit elkaar, handen op de rug
         for sx in (-1, 1):
-            mb.cyl((sx * 0.13, 0, 0.0), (sx * 0.085, 0, 0.80), 0.062, 0.078, seg=8)
+            been(sx, 0.13)
             mb.cyl((sx * 0.21, 0, 1.30), (sx * 0.2, 0.13, 1.03), 0.052, 0.046, seg=8)
             mb.cyl((sx * 0.2, 0.13, 1.03), (sx * 0.07, 0.17, 0.92), 0.046, 0.04, seg=8)
         torso_head(-0.02, -0.01)
@@ -1214,7 +1226,7 @@ def person(me, crew, loc, rot=(0, 0, 0)):
 for (X, y, rz) in ((-2.0, 1.25, 10), (-1.0, 2.0, -10), (-0.6, 2.9, 25), (-0.05, 1.75, 0), (0.6, 2.6, -15),
                    (1.2, 1.95, 10), (1.8, 2.9, -5), (2.6, 2.2, 20), (3.25, 2.4, -10)):
     person(ME_STAAND, False, (X, y, Z_OPPER), (0, 0, rz))
-for (X, y, rz) in ((-1.0, 0.75, 5), (2.55, 0.55, -10), (4.4, 1.4, 10), (5.4, 2.0, -15)):
+for (X, y, rz) in ((-1.0, 0.75, 5), (2.07, 0.49, -10), (4.4, 1.4, 10), (5.4, 2.0, -15)):
     person(ME_ZIT, False, (X, y, Z_OPPER), (0, 0, rz))
 # bemanning: rechtop op het achterdek, de bak en bij de mast
 for (X, y, z, rz) in ((-0.2, 0.6, Z_OPPER, -5), (3.5, 1.9, Z_OPPER, 0),
@@ -1271,12 +1283,12 @@ anker('Vlag', 'Vlag_Nederland', (s1.x - 0.75, -0.10, ztop_flag - FH / 2))
 anker('Kajuit', 'Kajuit_en_Schotten', (-6.67, 0.32, 4.07))
 anker('Bovendek', 'Dek_Achterdek', (-3.04, 0.72, 5.57))
 anker('Reis', 'Mast_Grootmast', (-1.56, -0.22, 6.03))
-anker('AanDek', 'Dek_Opperdek', (2.47, 0.30, 3.86))
-anker('Verzet', 'Tussendek_Platform_Boven', (7.40, 1.03, Z_LAAG2 + 0.12))
+anker('AanDek', 'Dek_Opperdek', (2.05, 0.25, 3.75))
+anker('Verzet', 'Tussendek_Platform_Boven', (5.83, 1.03, Z_LAAG2 - 0.035))
 anker('Tussendek', 'Dek_Tussendek', (-6.93, 1.03, Z_LAAG2 - 0.04))
 anker('Scheiding', 'Tussendek_Tralies', ((TX0 + TX1) / 2, TY - 0.04, 2.45))
 anker('Ruim', 'Dek_Ruim_Vloer', (4.54, 0.10, 1.17))
-anker('Schip', 'Boegspriet', (11.52, -0.19, 6.10))
+anker('Schip', 'Boegspriet', (10.49, -0.21, 5.26))
 
 # ------------------------------------------------------------------ licht, camera, render
 WORLD_LIGHT = 0.08

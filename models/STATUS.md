@@ -1,12 +1,13 @@
 # De Vigilantie – 3D model: status
 
 Rebuilt on 2026-12-20 with Blender 5.3.1 through Blender MCP. The default view matches the open side of the museum model. The carvings and their arrangement are illustrative. Their number does not represent the historical passenger count.
+
 ## Files
 
 | File | What it is |
 | --- | --- |
 | `build_vigilantie.py` | Builds the whole scene from scratch (about 2 s). Source of truth. |
-| `vigilantie.blend` | The scene built by the script (0.63 MB, wood texture packed in, modifiers still live, no AO). |
+| `vigilantie.blend` | The scene built by the script (0.64 MB, wood texture packed in, modifiers still live, no AO). |
 | `vigilantie.glb` | Export for the browser: 0.51 MB with Draco compression, 146 nodes, 37 meshes (figures, barrels and sacks are shared instances), 24 materials, 1 shared JPEG wood texture, baked AO as `COLOR_0` on 19 meshes. |
 | `vigilantie-preview.png` | 2000×667 EEVEE render from the photo angle, on white. A 1200×400 WebP is saved for the loading screen. |
 
