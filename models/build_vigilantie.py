@@ -128,22 +128,22 @@ mat_wood('Hout_Romp', (.86, .643, .375))
 mat_wood('Hout_Romp_Tussendek', (.36, .20, .12))
 mat_wood('Hout_Romp_Ruim', (0.40, 0.24, 0.12))
 mat_wood('Hout_Romp_Buiten', (0.78, 0.48, 0.24))
-mat_wood('Hout_Dek', (.77, .485, .263))
+mat_wood('Hout_Dek', (.76, .514, .308))
 mat_wood('Hout_Dek_Tussendek', (.69, .443, .286))
 mat_wood('Hout_Dek_Ruim', (0.44, 0.27, 0.14))
-mat_wood('Hout_Wand', (.82, .585, .318))
+mat_wood('Hout_Wand', (.86, .65, .401))
 mat_wood('Hout_Balk', (0.70, 0.44, 0.22))
-mat_wood('Hout_Kiel', (.531, .309, .171))
+mat_wood('Hout_Kiel', (.559, .342, .209))
 mat_wood('Hout_Vat', (0.50, 0.22, 0.09), 0.32)
-mat_wood('Standaard_Hout', (0.22, 0.13, 0.08), 0.45)
-mat('Hout_Vat_Band', (.265, .13, .074), 0.45)
-mat_wood('Hout_Mast', (.46, .225, .116), 0.35)
+mat_wood('Standaard_Hout', (.232, .145, .099), 0.45)
+mat('Hout_Vat_Band', (.31, .178, .096), 0.45)
+mat_wood('Hout_Mast', (.506, .272, .151), 0.35)
 mat('Hout_Deur', (0.56, 0.36, 0.18))
 mat('Donker', (0.07, 0.05, 0.04), 0.8)
 mat('IJzer', (0.10, 0.10, 0.10), 0.5, 0.6)
 mat('Zak_Wit', (0.92, 0.90, 0.85), 0.9)
 mat('Leeuw_Rood', (.40, .076, .088), 0.38)
-mat('Leeuw_Goud', (.78, .62, .349), 0.39, 0.38)
+mat('Leeuw_Goud', (.73, .586, .321), 0.39, 0.38)
 mat('Vlag_Rood', (0.682, 0.110, 0.157), 0.8)
 mat('Vlag_Wit', (0.95, 0.95, 0.95), 0.8)
 mat('Vlag_Blauw', (0.129, 0.275, 0.545), 0.8)
@@ -420,13 +420,13 @@ Z_VAST = 4.1
 
 
 def x_aft(z):
-    return -10.49 - .29 * max(z, 0) - .13 * max(z - 3.5, 0)
+    return -10.64 - .195 * max(z, 0) - .055 * max(z-2, 0) - .179 * max(z-3.5, 0) + .083*smooth01(1.7,2.4,z)
 
 
 def x_fwd(z):
     # De ronde voet van de steven gaat tangentieel over in de schuine boeg.
     t = min(1., max(z, 0) / 1.5)
-    return 6.04 + 1.5 * math.sqrt(t * (2-t)) + .415 * z
+    return 6.30 + 1.32 * math.sqrt(t * (2-t)) + .396 * z
 
 def f_sec(z):
     """Spantvorm: V-vormige, opkomende bodem met ronde kim; boven de grootste breedte iets invallend."""
@@ -468,7 +468,7 @@ XM = 1.2
 def sheer(X):
     """Zeeg: de bovenrand loopt vloeiend op naar achter en naar voren; langs het achterdek een verhoogde verschansing."""
     if X < XM:
-        return 4.45 + .62 * ((XM-X)/13.5)**2 + .34*smooth01(-3.05, -3.45, X)
+        return 4.45 + .58 * ((XM-X)/13.5)**2 + .34*smooth01(-3.05, -3.45, X)
     return 4.45 + .41 * ((X-XM)/8.45)**2 + .16*smooth01(2.6, 3, X)
 
 def col_top(u):
@@ -565,13 +565,29 @@ def build_keel():
         b = pts[min(i + 1, n - 1)]
         t = (b - a).normalized()
         N = Vector((t.y, -t.x))
-        dep = 0.3 if abs(p.y) < 0.01 else 0.22
+        dep = .30 if abs(p.y) < .01 else .22
+        if p.x > 6.29:
+            dep += .24*(1-smooth01(2, 3.85, p.y))
+            dep += .24*(1-smooth01(.18, .99, p.y))
+            if p.y < .01:
+                dep = .30
         o = p + N * dep
+        if p.x > 6.29:
+            # Laat de buitenlijn vloeiend uit de kiel omhoog lopen.
+            o.y = max(o.y, -.30 + .16*max(0.,o.x-6.28)**2)
         q = p - N * 0.03
         pairs.append(((o.x, o.y), (q.x, q.y)))
     mb = MB()
     mb.ribbon(pairs, -0.06, 0.18, 0)
     mb.build('Romp_Kiel_en_Stevens', ['Hout_Kiel'], C_ROMP)
+
+    # De buitenste stevenlaag vult de scheg onder de ronding van de boeg.
+    mb = MB()
+    mb.ribbon([((5.68,-.30),(5.68,-.08)),((6.28,-.295),(6.28,.04)),
+               ((6.92,-.27),(6.92,.17)),((7.41,-.16),(7.41,.4)),
+               ((7.73,.02),(7.73,.78)),((7.98,.37),(7.98,1.14)),
+               ((8.19,.88),(8.19,1.52))],-.057,.18,0)
+    mb.build('Romp_Scheg', ['Hout_Kiel'], C_ROMP)
 
     # wrangen boven de kiel: lichte blokjes met donkere tussenruimtes (zoals op het museummodel)
     mb = MB()
@@ -584,7 +600,7 @@ def build_keel():
     mb.build('Romp_Spanten', ['Hout_Kiel', 'Donker'], C_ROMP)
 
     # Geprofileerde knie met een smalle oplegging voor de leeuw.
-    pts = [(8.74, 2.2), (9.30, 2.8), (9.70, 3.21), (10.08, 3.55),
+    pts = [(8.98, 2.2), (9.44, 2.8), (9.70, 3.21), (10.08, 3.55),
            (10.42, 3.95), (10.55, 4.35)]
     mb = MB()
     mb.ribbon([((x, z), (x_fwd(z)+.05, z)) for x, z in pts], -.10, .10, 0)
@@ -657,6 +673,8 @@ for xa, xb, y in ((-10.23,-8.24,.62), (-8.24,-4.74,1.42), (-4.74,-3.2,2.25)):
     mb.box(xa, xb, y, y+.05, z0, z1)
     mb.box(xa, xb, y-.035, y, z0, z0+.06, 1)
 mb.box(-10.23, -8.36, .03, .62, z0, z1, 0)
+# Lichte afgeschuinde oplegging boven de kajuitdeur.
+mb.box(-8.24,-4.74,1.24,1.43,z1-.64,z1,0)
 mb.box(-10.22, -8.34, .01, .6, z1-.18, z1, 0)
 mb.box(-11.25, -10.92, .01, .62, z0, z0+.52)
 mb.box(-11.44, -10.88, .01, .62, z0+.52, z0+.58, 1)
@@ -677,14 +695,15 @@ mb.build('Kajuit_en_Schotten', ['Hout_Wand', 'Hout_Deur', 'IJzer'], C_INT)
 
 # Achtersteven met brede roerkoning, gefreesde bies, lichte las en kroonlijst.
 mb = MB()
-for za,zb,mi in ((.01,3.54,0),(3.56,4.35,0),(4.35,5.02,1),(5.02,5.44,0)):
+for za,zb,mi in ((.01,3.54,0),(3.56,4.35,2),(4.35,5.02,1),(5.02,5.44,0)):
     mb.ribbon([((x_aft(z)-.20,z), (x_aft(z)+.21,z)) for z in (za,zb)], -.085,.38,mi)
     for dx in (-.17,.165):
         mb.beam((x_aft(za)+dx,-.09,za), (x_aft(zb)+dx,-.09,zb),.018,.021,2)
 mb.ribbon([((-11.08,2.94),(-10.82,2.94)),((-11.55,3.61),(-11.06,3.61)),
            ((-12.14,5.23),(-11.97,5.23))],-.03,.27,0)
-mb.ribbon([((-12.30,5.45),(-12.29,5.38)),((-11.35,5.25),(-11.35,5.19)),
+mb.ribbon([((-12.27,5.51),(-12.26,5.39)),((-11.35,5.25),(-11.35,5.19)),
            ((-9.78,5.13),(-9.78,5.07))],0,.37,0)
+mb.beam((-9.99,-.094,.04),(-11.04,-.094,3.54),.051,.033,2)
 mb.ribbon([((-10.53,.0),(-9.94,0)),((-10.96,1.52),(-10.37,1.52)),
            ((-11.49,3.53),(-10.91,3.53))], -.04,.28,0)
 mb.box(-10.15,-7.35,-.015,.29,0,.26,0)
@@ -846,7 +865,7 @@ def barrel_mesh(name):
             a = math.tau * k / seg
             y, z = r * math.cos(a), r * math.sin(a)
             verts.append((x, y, z))
-            uvs.append((.5 + x * .49, .48 + z * 1.15 + .22 * x*x + .04 * y))
+            uvs.append((.5 + x * .78, .48 + z * 1.66 + .55 * x*x + .38 * y))
             if i:
                 j, h = i*seg + k, i*seg + (k+1)%seg
                 faces.append((j-seg, h-seg, h, j))
@@ -883,7 +902,7 @@ def sack_mesh(name):
     return cargo_mesh(mb.build(name, ['Zak_Wit'], C_LAD, uv=None))
 
 
-mat_wood('Vat_Eik', (.56, .318, .181), .39)
+mat_wood('Vat_Eik', (.619, .353, .212), .36)
 ME_VAT = barrel_mesh('Vat')
 ME_ZAK = sack_mesh('Zak_Rol')
 n_vat, n_zak = [0], [0]
@@ -893,7 +912,7 @@ cargo_rng = random.Random(1778)
 def vat(x, y, z, length=.80, radius=.285, tilt=0):
     n_vat[0] += 1
     put(ME_VAT, 'Vat_%03d' % n_vat[0], (x, y, z),
-        (cargo_rng.uniform(-23, 23), tilt, cargo_rng.uniform(-2, 2)),
+        (cargo_rng.uniform(-175, 175), tilt, cargo_rng.uniform(-2, 2)),
         (length/.804, radius/.285, radius/.285))
 
 
@@ -952,11 +971,12 @@ def mast(name, X, z0, z1, r0, r1, collars=(), bands=()):
     mb.cyl((X, 0, z0), (X, 0, z1), r0, r1, seg=16, mi=0)
     mb.sphere((X, 0, z1), r1, seg=16, rings=6, scale=(1, 1, 0.45), mi=0)
     for (za, zb_, rr) in collars:
-        mb.cyl((X, 0, za), (X, 0, zb_), rr, seg=16, mi=0)
+        mb.cyl((X, 0, za), (X, 0, zb_), rr, seg=20, mi=2)
+        mb.cyl((X,0,za-.025), (X,0,za), rr-.06, rr, seg=20, mi=0)
     for zz in bands:
         rr = r0 + (r1 - r0) * (zz - z0) / (z1 - z0) + 0.015
         mb.cyl((X, 0, zz), (X, 0, zz + 0.07), rr, seg=16, mi=1)
-    ob = mb.build(name, ['Hout_Mast', 'IJzer'], C_TUIG, uv='box')
+    ob = mb.build(name, ['Hout_Mast', 'IJzer', 'Hout_Wand'], C_TUIG, uv='box')
     uv = ob.data.uv_layers.active.data
     for loop in ob.data.loops:
         p = ob.data.vertices[loop.vertex_index].co
@@ -965,8 +985,11 @@ def mast(name, X, z0, z1, r0, r1, collars=(), bands=()):
 
 
 for name, x, dek in (('Mast_Grootmast', -2.42, Z_OPPER), ('Mast_Fokkemast', 6.14, Z_BAK)):
-    mast(name, x, .14, 6.54, .222, .207,
+    spar = mast(name, x, .14, 6.48, .222, .207,
          collars=[(z-.057, z+.013, .316) for z in sorted({Z_TUSSEN, Z_OPPER, dek})])
+    if name == 'Mast_Fokkemast':
+        for v in spar.data.vertices:
+            v.co.x += .014*(v.co.z-2.8)
 mast('Mast_Snauwmast', -3.0, Z_TUSSEN, 5.74, .096, .087)
 
 mb = MB()
@@ -1109,18 +1132,18 @@ def railing(mb, xa, xb, z_deck, above, step=0.55, inward=0.07):
     return pts
 
 
-railing(mb, x_aft(Z_ACHTER) + 0.35, X_ACHTERDEK_EIND - 0.1, Z_ACHTER, .11, step=1.16)
+railing(mb, x_aft(Z_ACHTER) + 0.35, X_ACHTERDEK_EIND - 0.1, Z_ACHTER, .055, step=1.16)
 # Opstaande beschutting naast de snauwmast. Langs de kuil staat een open reling.
 mb.ribbon([((-4.18, Z_ACHTER),(-3.29,Z_ACHTER)),((-4.18,5.15),(-3.29,5.15)),
            ((-3.90,5.45),(-3.29,5.64))], .87,.96)
-railing(mb, 3.35, 9.75, Z_BAK, .28, step=1.08)
+railing(mb, 2.93, 9.75, Z_BAK, .315, step=1.08)
 pts = []
 for k in range(6):
-    x = -3.17 + 1.18*k
+    x = -3.17 + 1.25*k
     z = sheer(x)
     w = half_w(x,z-.03)
-    mb.cyl((x,w,z-.03),(x,w,z+.33),.023,seg=6)
-    pts.append((x,w,z+.33))
+    mb.cyl((x,w,z-.03),(x,w,z+.37),.023,seg=6)
+    pts.append((x,w,z+.37))
 for a,b in zip(pts,pts[1:]):
     mb.beam(a,b,.055,.047)
 
@@ -1186,7 +1209,7 @@ mb.build('Kanonnen', ['Hout_Balk', 'IJzer'], C_UIT)
 
 
 mat('Verf_Omber', (.32, .178, .119), .49)
-mat('Verf_Kastanje', (.365, .207, .151), .49)
+mat('Verf_Kastanje', (.376, .208, .15), .49)
 mat('Verf_Bemanning', (.78, .59, .465), .52)
 mat('Linnen', (.922, .879, .80), .69)
 mat('Broek_Groen', (.126, .209, .159), .63)
@@ -1225,7 +1248,9 @@ def pose_body(rig, kind):
         shin = (.032*s, .093*s, -1)
         arm = (.18*s, -.12*s, -1)
         wrist = (-.08*s, -.26-.14*s, -1)
-        if kind == 'wacht':
+        if kind == 'matroos':
+            arm, wrist = (.135*s, .12*s, -1), (-.09*s, -.21-.23*s, -1)
+        elif kind == 'wacht':
             arm, wrist = ((.24*s, -.54, -1), (-.46*s, -1, -.21)) if s == 1 else (arm, wrist)
         elif kind == 'rust':
             arm, wrist = (.24*s, .04, -1), (-.58*s, -.7, -.87)
@@ -1272,7 +1297,7 @@ def dressed_pose(body, rig, base, kind, female=False, crew=False):
                 material = 2
             elif .55 < z < .856 and x < .27:
                 material = 1
-        elif x < .18 and (.456 < z < .588 or (female and .635 < z < .803 and x < .132)):
+        elif (.466 < z < .588 and x < .16) or (female and .635 < z < .806 and x < .102):
             material = 1
         face.material_index = material
         face.use_smooth = True
@@ -1326,6 +1351,10 @@ def dressed_pose(body, rig, base, kind, female=False, crew=False):
     bottom = min(v.co.z for v in result.vertices)
     centre = (max(v.co.y for v in result.vertices)+min(v.co.y for v in result.vertices))/2
     result.transform(Matrix.Translation((0, -centre if reclining else 0, -bottom)))
+    if reclining:
+        # De platte kant van de draperie en het achterhoofd rusten op de brits.
+        for v in result.vertices:
+            v.co.z = max(0., v.co.z - .019)
     result.update()
     triangles = sum(len(p.vertices)-2 for p in result.polygons)
     print(result.name, triangles, 'driehoeken')
@@ -1374,18 +1403,18 @@ for u,y,z,a in ((214,.51,Z_ACHTER,77), (677,1.71,Z_ACHTER,65), (717,.28,Z_ACHTER
                 (924,.75,Z_OPPER,-34), (1242,1.61,Z_OPPER,-39),
                 (356,.58,Z_TUSSEN,38), (562,.28,Z_TUSSEN,57), (741,.44,Z_TUSSEN,22)):
     at_pixel('wacht' if u in (717,924,562,741) else 'matroos', u,y,z,a,.975 if z == Z_TUSSEN else 1.)
-for u,y,a,k in ((768,1.03,135,'staand'),(793,1.65,80,'staand'),(794,.50,61,'rust_V'),
+for u,y,a,k in ((765,1.03,135,'staand'),(793,1.65,80,'staand'),(794,.59,61,'rust_V'),
                 (884,2.52,65,'staand_V'),(905,1.48,-55,'staand_V'),(917,2.16,-64,'rust_V'),
                 (952,2.39,-16,'staand'),(977,1.64,38,'staand_V'),(1031,2.47,157,'staand'),
                 (1043,1.27,-20,'rust_V'),(1075,2.41,8,'staand_V'),(1126,2.64,37,'staand'),
                 (1134,1.46,31,'staand_V'),(1195,.47,68,'staand'),(1266,1.11,14,'rust_V')):
     at_pixel(k,u,y,Z_OPPER,a,.92)
-for u,y,a,k in ((974,.43,35,'zittend'), (1121,.47,-46,'zittend'), (1287,.86,-22,'zittend_V')):
+for u,y,a,k in ((974,.43,35,'zittend'), (1121,.49,-46,'zittend'), (1287,.86,-22,'zittend_V')):
     at_pixel(k,u,y,Z_OPPER,a,.978)
 
 # Hoofden naar de open zijde, enkele dwarsliggende en omgekeerde poses.
 # De smalle uiteinden van het schip hebben losse korte planken.
-for j,(level,yp) in enumerate(((Z_LAAG1,1.22),(Z_LAAG2,2.51))):
+for j,(level,yp) in enumerate(((Z_LAAG1,1.16),(Z_LAAG2,2.47))):
     for i in range(44):
         x = -8.48+i*.358
         if min(half_w(x+dx,level) for dx in (-.15,.15)) < yp+.53:
@@ -1395,18 +1424,18 @@ for j,(level,yp) in enumerate(((Z_LAAG1,1.22),(Z_LAAG2,2.51))):
         k = 'liggend_V' if i%4 == 1 else ('gebogen' if i%3 == 0 else 'liggend')
         angle = 0 if i%7 in (3,6) else 180
         person(k,x,yp,level,angle+fig_rng.uniform(-4,4),.96)
-for x,y,a in ((-5.10,.35,78),(-3.01,.89,-86),(.08,1.35,87),(1.24,1.32,-87),
+for x,y,a in ((-5.10,.35,80),(-3.01,.89,-86),(.08,1.35,87),(1.24,1.32,-87),
               (3.42,.51,95),(4.52,.38,-84),(5.61,.42,92)):
     person('gebogen',x,y,Z_TUSSEN,a,.96)
 
 # Lage losse britsen in beide uiteinden van het tussendek.
 mb = MB()
-for xa, xb, xs in ((-10.28, -8.92, (-9.97, -9.60, -9.23)), (6.99, 8.04, (7.21, 7.59))):
+for xa, xb, xs in ((-10.25, -8.92, (-9.93, -9.55, -9.20)), (6.99, 7.98, (7.21, 7.55))):
     mb.box(xa,xb,.01,.99,Z_LAAG2-.064,Z_LAAG2,0)
     for x in xs:
         for i,z in enumerate((Z_TUSSEN,Z_LAAG2)):
-            if half_w(x,z) > .915:
-                person('liggend' if i else 'gebogen',x,.51,z,180 if i else 0,.90)
+            if half_w(x,z) > .82:
+                person('liggend' if i else 'gebogen',x,.456,z,180 if i else 0,.875)
 mb.build('Britsen_Uiteinden',['Hout_Dek_Tussendek'],C_INT)
 
 # ------------------------------------------------------------------ standaard (donker hout)
@@ -1514,11 +1543,11 @@ def area(name, loc, target, size, size_y, energy, color=(1, 1, 1)):
 
 # warm museumlicht: twee zachte lampen steil van boven, zodat elk dek schaduw werpt in de laag eronder
 # (tussendek en ruim worden achterin donker); een zwak, laag vullicht houdt de figuren leesbaar
-area('Licht_Hoofd', (-6, -6.5, 19), (-0.5, 1.5, 2.5), 5, 3, 8750, (1.0, .90, .77))
+area('Licht_Hoofd', (-7.3, -8.7, 18.5), (-0.5, 1.5, 2.5), 2.1, 1.65, 9400, (1.0, .90, .77))
 area('Licht_Rechts', (7, -8, 17), (2, 1.5, 2.5), 4, 3, 3700, (1.0, .9, .8))
 area('Licht_Vul', (0, -22, 2.6), (0, 1.5, 3), 18, 4, 850, (0.92, 0.94, 1.0))
 # smalle, lage strook op tussendekhoogte: de lichte figuren op de platforms blijven leesbaar tegen het donkere hout
-area('Licht_Tussendek', (0, -6.5, 2.45), (0, 1.3, 2.35), 18, 0.6, 780, (1.0, 0.89, 0.75))
+area('Licht_Tussendek', (0, -6.5, 2.45), (0, 1.3, 2.35), 18, 0.6, 970, (1.0, 0.89, 0.75))
 
 cam_d = bpy.data.cameras.new('Camera_Foto')
 cam = bpy.data.objects.new('Camera_Foto', cam_d)
@@ -1638,8 +1667,12 @@ def render_preview(path, samples=96):
     sc.render.image_settings.file_format = 'PNG'
     sc.render.image_settings.color_mode = 'RGBA'
     sc.render.film_transparent = True
-    sc.render.filepath = path
-    bpy.ops.render.render(write_still=True)
+    old_path = sc.render.filepath
+    try:
+        sc.render.filepath = path
+        bpy.ops.render.render(write_still=True)
+    finally:
+        sc.render.filepath = old_path
     a = _load_pixels(path)
     al = a[..., 3:4]
     a[..., :3] = a[..., :3] * al + (1.0 - al)
@@ -1648,7 +1681,7 @@ def render_preview(path, samples=96):
 
 
 def compare_with_photo(out_path, photo_path=None, samples=24, w=1400):
-    """Hulpmiddel voor de vergelijkingsrondes: render (onder) en museumfoto (boven) in één beeld."""
+    """Museumfoto boven, render in het midden en een 50%-overlay onderaan."""
     photo_path = photo_path or os.path.join(os.path.dirname(MODELS_DIR or '.'), 'img', 'vigilantie.jpg')
     h = int(round(w * 667 / 2000))
     tmp = os.path.join(bpy.app.tempdir, 'vergelijk_render.png')
