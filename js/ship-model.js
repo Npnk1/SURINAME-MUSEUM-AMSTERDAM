@@ -1,26 +1,29 @@
-// De Vigilantie. Eén meter in Blender is één eenheid in de scène.
+// De Vigilantie. De verhoudingen volgen de foto van de doorsnede.
 // De ankers zitten in de GLB. De onderstaande uitsneden zijn regieaanwijzingen
 // ten opzichte van die punten: breedte, verschuiving, kijkhoek en hoogte.
 import * as T from './vendor/three.js';
 
+const photoWidth = 2000 / 75, photoDistance = 27, eye = 5.44;
+const lens = photoDistance / photoWidth;
+
 const shots = {
-  vlag:      [9,  2.22,  -.92,  .13, .08],
-  kajuit:    [7,   .48,     0, -.13, .06],
-  bovendek:  [8,  -.96,  -.48, -.28, .17],
-  reis:      [16, 1.24, -1.48,  .14, .14],
-  aandek:    [7,  -.91,   .48,  .24, .20],
-  verzet:    [6,  -.62,  -.04,  .10, .055],
-  tussendek: [6,   .65,  -.02,  .08, .045],
-  scheiding: [6,     0,   .03, -.14, .06],
-  ruim:      [8,  -.54,   .17, -.20, .09],
-  schip:     [10,-1.34,   -.55,  .28, .09]
+  vlag:      [   8,  2.20,  -.73,   .13,   .08],
+  kajuit:    [ 6.6,   .62,   .14,  -.13,   .06],
+  bovendek:  [ 7.6, -1.69,   .19,  -.22,   .17],
+  reis:      [  16,  1.24, -1.53,   .14,   .14],
+  aandek:    [7.32,  -.66,  -.12,  .024,   .17],
+  verzet:    [ 4.5,  -.60,   .20,   .09,  .085],
+  tussendek: [ 4.9,  1.82,   .22,   .08,  .075],
+  scheiding: [ 4.9,     0,   .02,  -.14,   .06],
+  ruim:      [ 6.2,  -.70,  -.16,  -.16,   .08],
+  schip:     [ 9.3,  -.88, -1.13,   .15,   .09]
 };
 
 const decks = {
   // hoogte van de kijkas, breedte, azimut, elevatie, dekgrenzen
-  bovendek:  [4.75, 21, -.13, .23, 3.25, 8],
-  tussendek: [2.54, 15,  .06, .04, 1.80, 3.30],
-  ruim:      [1.09, 17, -.12, .06,  .25, 1.83]
+  bovendek:  [4.44,    21,  -.13,   .23,  2.94,     8],
+  tussendek: [2.32,    15,   .06,   .04,  1.72,  2.96],
+  ruim:      [1.03,    17,  -.12,   .06,   .18,  1.72]
 };
 
 // Eén draw call per gedeelde geometrie en materiaal, ook bij vaten met
@@ -57,8 +60,8 @@ function lighting(scene, renderer, ship, compact) {
   scene.environmentIntensity = .31;
   generator.dispose();
   room.dispose();
-  const sun = new T.DirectionalLight(0xffebce, 2.75);
-  sun.position.set(-5, 17, 10);
+  const sun = new T.DirectionalLight(0xfff2e3, 2.98);
+  sun.position.set(-7, 18, 9);
   sun.target.position.set(0, 3, 0);
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, {left:-15, right:15, top:11, bottom:-11, near:1, far:45});
@@ -67,16 +70,16 @@ function lighting(scene, renderer, ship, compact) {
   sun.shadow.mapSize.set(size, size);
   sun.shadow.normalBias = .018;
   sun.shadow.bias = -.00012;
-  const fill = new T.DirectionalLight(0xfff6ea, .88);
+  const fill = new T.DirectionalLight(0xfff8f2, .92);
   fill.position.set(4, 2, 12);
-  const floor = new T.Mesh(new T.PlaneGeometry(42, 28), new T.ShadowMaterial({opacity:.07}));
+  const floor = new T.Mesh(new T.PlaneGeometry(42, 28), new T.ShadowMaterial({opacity:.046}));
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = -.985;
   floor.receiveShadow = true;
   // Vervaag de slagschaduw buiten de houten voet.
   floor.material.onBeforeCompile = shader => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <tonemapping_fragment>', `
-      gl_FragColor.a *= 1. - smoothstep(.5, 3.8, length(max(abs(vShadowCoordFloor.xz) - vec2(9.4,1.3),vec2(0.))));
+      gl_FragColor.a *= 1. - smoothstep(.5, 3.1, length(max(abs(vShadowCoordFloor.xz) - vec2(9.4,1.3),vec2(0.))));
       #include <tonemapping_fragment>`);
     shader.vertexShader = 'varying vec3 vShadowCoordFloor;\n' + shader.vertexShader.replace(
       '#include <worldpos_vertex>', '#include <worldpos_vertex>\nvShadowCoordFloor = worldPosition.xyz;');
@@ -195,7 +198,7 @@ export async function createViewer({canvas, context, ids, progress, place, reduc
     if (part) {
       const [size, dx, dy, az, el] = shots[part];
       centre = anchors.get(part).clone().add(point(dx, dy, 0));
-      span = size * (mobile ? .87 : 1);
+      span = size * (mobile && part !== 'aandek' ? .87 : 1);
       yaw = az;
       pitch = el;
     } else if (deck) {
@@ -206,12 +209,12 @@ export async function createViewer({canvas, context, ids, progress, place, reduc
       pitch = el;
     } else {
       // De horizontale camera en de lensverschuiving uit Camera_Foto.
-      centre = point(.6, 5.8, 0);
-      span = Math.max(27.4, 9.2 * camera.aspect);
-      offset = 2.55;
+      centre = point(0, eye, 0);
+      span = Math.max(photoWidth, 9.9 * camera.aspect);
+      offset = eye - (597 - 333.5) / 75;
       yaw = pitch = 0;
     }
-    const distance = span * 24 / 27.4;
+    const distance = span * lens;
     return {centre, offset, orbit:new T.Spherical(distance, Math.PI/2 - pitch, yaw)};
   }
 
@@ -223,8 +226,8 @@ export async function createViewer({canvas, context, ids, progress, place, reduc
   }
 
   function draw(now, force) {
-    // De verschuiving is in meters. Ze verandert samen met de afstand.
-    const span = camera.position.distanceTo(controls.target) * 27.4 / 24;
+    // De verschuiving is in modelcoördinaten. Ze verandert samen met de afstand.
+    const span = camera.position.distanceTo(controls.target) / lens;
     if (manual && !part && !deck) {
       // De stevens komen bij het draaien naar de lens toe. Geef de romp
       // ruimte zonder de door de bezoeker gekozen vergroting te veranderen.
@@ -274,9 +277,12 @@ export async function createViewer({canvas, context, ids, progress, place, reduc
     camera.position.copy(before);
     controls.enableDamping = !reducedMotion.matches;
     const end = framing();
-    if (intro && !reducedMotion.matches) pose(end.centre, new T.Spherical(26, Math.PI/2 - .055, -.085), end.offset);
+    if (intro && !reducedMotion.matches) {
+      pose(end.centre, new T.Spherical(end.orbit.radius * 1.075, Math.PI/2 - .055, -.085), end.offset);
+    }
     if (part) {
-      light.centre.value.copy(anchors.get(id));
+      // Houd ook de mensen en objecten naast een uit het midden geplaatst anker in het licht.
+      light.centre.value.copy(anchors.get(id)).lerp(end.centre, .65);
       light.radius.value = shots[id][0] * .38;
     } else if (deck) {
       light.radius.value = 0;
@@ -350,7 +356,7 @@ export async function createViewer({canvas, context, ids, progress, place, reduc
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height, false);
     camera.aspect = w/h;
-    camera.fov = 2 * Math.atan(27.4 / (48 * camera.aspect)) * 180/Math.PI;
+    camera.fov = 2 * Math.atan(1 / (2 * lens * camera.aspect)) * 180/Math.PI;
     camera.updateProjectionMatrix();
     if (!manual && (!flight || reducedMotion.matches)) select(part,deck);
     else request();
