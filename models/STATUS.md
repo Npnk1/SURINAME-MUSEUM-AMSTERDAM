@@ -1,18 +1,35 @@
-# De Vigilantie – recovery checkpoint
+# De Vigilantie · museum model
 
-The protected original scene is `vigilantie.blend`. The WIP is `vigilantie-wip.blend`. Blender had closed and its last autosave contained the default cube, camera and light. The recoverable ship work was in the build script and two separate Python drafts.
+The current scene is [vigilantie-wip.blend](vigilantie-wip.blend). The original `vigilantie.blend` remains unchanged. The recovery checkpoint at `1a3989b` combined the existing builder and the surviving lion and cargo drafts. The most recent Blender autosave had contained only the startup objects.
 
-## Saved
+## Built and verified
 
-- Merged both drafts into `build_vigilantie.py`. The painted rearing lion, shared oak barrels and folded rolls of cloth are now built with the ship.
-- Restored the existing timber hull, decks, flag, stand and ten named website anchors.
-- Added a 50% overlay below the photo and render in `compare_with_photo()`. Saved the baseline comparison.
-- Located and enabled MPFB 2.0.18 in Blender 5.3.1. The existing wooden figures are still placeholders.
+- [build_vigilantie.py](build_vigilantie.py) builds the scene with Blender 5.3.1 and MPFB 2.0.18. Asset sources and licences are recorded in [CREDITS.md](CREDITS.md).
+- The section follows the project photograph. Changes include the curved stem and stern, mast rake and collars, painted lion, cabin partitions, hatch gratings, stairs, chains, gun ports, 88 barrels and 14 cloth bundles. The flag and base are retained.
+- Ten shared adult MPFB poses have 2,317–3,449 triangles each. There are 60 reclining people on the tween deck, 18 seated or standing enslaved adults on the main deck and 11 crew. These are estimates for the model. The photograph cannot establish a historical count.
+- [vigilantie.glb](vigilantie.glb) is 814,728 bytes with Draco, baked ambient occlusion, 46 meshes, 235 nodes and one shared image. The viewer batches repeated geometry. The ten named anchors are Vlag, Kajuit, Bovendek, Reis, AanDek, Verzet, Tussendek, Scheiding, Ruim and Schip.
+- The [full preview](vigilantie-preview.png) measures 2,000 × 800. The [loading poster](vigilantie-preview.webp) measures 1,200 × 480. The extra vertical margin fits the display base.
+- Both lesson pages passed local Chrome checks at 1,280 × 900 and 390 × 844. A full-motion run covered the overview, all ten hotspots, the three deck selections and the photograph on both pages. No console errors or warnings were recorded. Keyboard navigation, occlusion, reduced motion, scrolling, touch rotation, pinch, context loss and the no-WebGL fallback were also exercised.
+- Chrome on a laptop RTX 5060 submitted over 60 frames per second in the measured camera flight, return and orbit. The 95th percentile frame interval was 3.7 ms. The model stopped rendering when idle. Phone testing used Chrome emulation on this GPU. Physical phone performance is unverified.
 
-## Remaining
+## Rebuilding and comparing
 
-- Match camera, hull, knee, stern, masts and deck openings to the photograph. Align the new lion and cargo with those changes.
-- Rebuild cabin details, stairs, grates, chains and ports. Replace figures with low-poly clothed MPFB poses and document licences.
-- Check at least four photo comparisons. Export the Draco model and previews, then verify anchors, motion and both lesson pages before publication.
+Open a disposable scene with MPFB enabled and Draco available. Running the builder clears the active scene. Keep `wood_table_diff_1k.jpg` beside the script. From the repository root, an export can be run with the following command using a Blender executable on the path.
 
-Run the script only in a disposable scene. It resets the scene first. The original Blend file must stay untouched.
+```sh
+blender --background --python-expr "import runpy; runpy.run_path('models/build_vigilantie.py', init_globals={'DO_EXPORT': True})"
+```
+
+The export saves the editable WIP before baking. Running the script with the default `DO_EXPORT=False` builds an editable scene without writing the export. For a comparison in Blender’s Python console, use the local reference at `img/vigilantie.jpg` or pass its location via `photo_path`.
+
+```python
+import runpy
+scene = runpy.run_path(r"<absolute path to models/build_vigilantie.py>")
+scene["compare_with_photo"](r"<absolute output path>.png", w=2000)
+```
+
+## Photo review and limits
+
+Seven comparisons after the baseline covered camera and hull, fittings, poses, surface finish, the bow and stern profiles, keel continuity, and the final placement check. The last check tested each person against other people and 33 structural or fitting meshes, moving the test geometry up 0.001 units to exclude floor contact. It found no intersections in that set.
+
+At the cut plane, 75 pixels correspond to one model unit. The camera is 27 units from that plane. Deck heights and apparent proportions follow the picture. The lesson text retains its historical measurements. The flag and stand are intentional additions to this particular reference view. The modern museum notice is omitted. Finer carving, painted details, some body poses and hidden construction remain approximate.
