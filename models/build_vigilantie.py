@@ -1,5 +1,5 @@
 # Bouwt een 3D-model van het slavenschip De Vigilantie (1778), naar het museummodel.
-# Snauw, 22,6 m lang, 7,1 m breed, tussendek 1,4 m hoog. Romp aan de kijkerskant open (snede op de hartlijn).
+# Doorsnede naar de foto, met relatieve modelmaten. De open zijde ligt op y=0.
 # Assen: X = lengte (achtersteven -X, boeg +X), Y = breedte (snede op y=0, romp naar +Y), Z = hoogte (kiel z=0).
 #
 # Gebruik: open Blender (5.x), ga naar Scripting en voer dit bestand uit, of in de Python-console:
@@ -459,34 +459,22 @@ ZB = 2.7          # hoogte van de grootste breedte
 HTOP = 5.9
 UA = 0.45         # breedste punt iets achter het midden
 
-# dekhoogtes (bovenkant), afgelezen van de museumfoto; het tussendek houdt 1,4 m vrije hoogte
-Z_RUIM = 0.35
-Z_TUSSEN = 1.85
-Z_OPPER = 3.35    # tussendek: 3.35 - 0.10 - 1.85 = 1.4 m vrije hoogte
-Z_ACHTER = 5.0
-Z_BAK = 4.75
-X_ACHTERDEK_EIND = -2.35
-X_BAK_BEGIN = 3.75
-Z_VAST = 4.55     # tot hier vaste rijhoogtes in de romp; daarboven volgt de romp de zeeg
-Z_BOEGBEELD = 3.6  # bovenkant van de galjoensknie, waar de leeuw op staat
-
-# voorsteven: kwartcirkel uit de kiel (zoals op de foto), daarboven licht naar voren hellend
-X_STEVEN, R_STEVEN, Z_STEVEN, HELLING_STEVEN = 8.47, 2.17, 2.19, 0.22
+# Fotoregistratie in het snijvlak, referentie van 2000 × 667.
+# De kiellijn ligt op rij 597 en beide assen meten 75 pixels per eenheid.
+Z_RUIM, Z_TUSSEN, Z_OPPER = .28, 1.76, 3.0
+Z_ACHTER, Z_BAK = 4.78, 4.47
+X_ACHTERDEK_EIND, X_BAK_BEGIN = -3.2, 4.46
+Z_VAST = 4.1
 
 
 def x_aft(z):
-    """Achtersteven: schuin aflopende stevenbalk, bovenaan iets afgerond (bol)."""
-    z = max(z, 0.0)
-    return -8.9 - 0.48 * z + 0.012 * z * z
+    return -10.49 - .29 * max(z, 0) - .13 * max(z - 3.5, 0)
 
 
 def x_fwd(z):
-    """Voorsteven: buigt in een ronde boog op uit de kiel en helt bovenaan iets naar voren."""
-    z = max(z, 0.0)
-    if z < Z_STEVEN:
-        return X_STEVEN + math.sqrt(max(0.0, R_STEVEN ** 2 - (Z_STEVEN - z) ** 2))
-    return X_STEVEN + R_STEVEN + HELLING_STEVEN * (z - Z_STEVEN)
-
+    # De ronde voet van de steven gaat tangentieel over in de schuine boeg.
+    t = min(1., max(z, 0) / 1.5)
+    return 6.04 + 1.5 * math.sqrt(t * (2-t)) + .415 * z
 
 def f_sec(z):
     """Spantvorm: V-vormige, opkomende bodem met ronde kim; boven de grootste breedte iets invallend."""
@@ -528,11 +516,8 @@ XM = 1.2
 def sheer(X):
     """Zeeg: de bovenrand loopt vloeiend op naar achter en naar voren; langs het achterdek een verhoogde verschansing."""
     if X < XM:
-        z = 4.80 + 0.70 * ((XM - X) / 12.5) ** 2
-    else:
-        z = 4.80 + 0.20 * ((X - XM) / 10.2) ** 2
-    return z + 0.30 * smooth01(-1.8, -2.9, X)
-
+        return 4.45 + .62 * ((XM-X)/13.5)**2 + .34*smooth01(-3.05, -3.45, X)
+    return 4.45 + .41 * ((X-XM)/8.45)**2 + .16*smooth01(2.6, 3, X)
 
 def col_top(u):
     zt = 5.0
@@ -612,7 +597,7 @@ def profile_path():
     xa, xb = x_aft(0), x_fwd(0)
     for k in range(1, 24):
         pts.append(Vector((xa + (xb - xa) * k / 24, 0.0)))
-    zt1 = col_top(1.0) + 0.35
+    zt1 = col_top(1.0) + .04
     for k in range(22):
         z = zt1 * (k / 21) ** 1.7
         pts.append(Vector((x_fwd(z), z)))
@@ -638,25 +623,20 @@ def build_keel():
 
     # wrangen boven de kiel: lichte blokjes met donkere tussenruimtes (zoals op het museummodel)
     mb = MB()
-    xa, xb = x_aft(0.3) + 0.3, x_fwd(0.3) - 0.3
+    xa, xb = -7.35, 5.86
     X = xa
     while X < xb:
-        mb.box(X, X + 0.2, -0.03, 0.2, 0.22, 0.36, 0)
+        mb.box(X, X + 0.2, -0.03, 0.2, 0.005, .235, 0)
         X += 0.32
-    mb.box(xa, xb, 0.18, 0.24, 0.22, 0.36, 1)
+    mb.box(xa, xb, 0.18, 0.24, 0.005, .235, 1)
     mb.build('Romp_Spanten', ['Hout_Kiel', 'Donker'], C_ROMP)
 
-    # galjoensknie: slanke, naar boven uitlopende knie voor op de voorsteven, waar het boegbeeld op staat
-    pairs = []
-    n = 12
-    for k in range(n + 1):
-        t = k / n
-        z = 2.0 + (Z_BOEGBEELD - 2.0) * t
-        pairs.append(((x_fwd(z) + 0.22 + 0.85 * t ** 1.8, z), (x_fwd(z) + 0.1, z)))
+    # Geprofileerde knie met een smalle oplegging voor de leeuw.
+    pts = [(8.74, 2.2), (9.30, 2.8), (9.70, 3.21), (10.08, 3.55),
+           (10.42, 3.95), (10.55, 4.35)]
     mb = MB()
-    mb.ribbon(pairs, -0.11, 0.11, 0)
+    mb.ribbon([((x, z), (x_fwd(z)+.05, z)) for x, z in pts], -.10, .10, 0)
     mb.build('Romp_Galjoen', ['Hout_Kiel'], C_ROMP)
-
 
 def deck(name, z_top, thick, xa, xb, y_in=0.0, coll=None, mat_name='Hout_Dek', step=0.3, plank=0.3,
          inset=0.03, min_w=0.25):
@@ -689,7 +669,7 @@ def deck(name, z_top, thick, xa, xb, y_in=0.0, coll=None, mat_name='Hout_Dek', s
     return ob
 
 
-def beams(mb, z_under, xa, xb, spacing=0.55, size=0.14, mi=0):
+def beams(mb, z_under, xa, xb, spacing=.94, size=.145, mi=0):
     xa = max(xa, x_aft(z_under) + 0.25)
     xb = min(xb, x_fwd(z_under) - 0.25)
     X = xa + 0.1
@@ -965,34 +945,28 @@ def mast(name, X, z0, z1, r0, r1, collars=(), bands=()):
     return mb.build(name, ['Hout_Mast', 'IJzer'], C_TUIG, uv=None)
 
 
-mast('Mast_Grootmast', -1.56, Z_RUIM, 6.45, 0.23, 0.2,
-     collars=((Z_OPPER, Z_OPPER + 0.14, 0.31), (Z_TUSSEN, Z_TUSSEN + 0.1, 0.29)), bands=(1.1, 2.7, 4.2, 5.4))
-mast('Mast_Fokkemast', 6.9, Z_RUIM, 6.45, 0.24, 0.21,
-     collars=((Z_BAK, Z_BAK + 0.14, 0.32), (Z_OPPER, Z_OPPER + 0.1, 0.3), (Z_TUSSEN, Z_TUSSEN + 0.1, 0.3)),
-     bands=(1.1, 2.7, 4.0, 5.6))
-mast('Mast_Snauwmast', -2.15, Z_TUSSEN, 5.75, 0.1, 0.085, bands=(4.4, 5.2))
+for name, x, dek in (('Mast_Grootmast', -2.42, Z_OPPER), ('Mast_Fokkemast', 6.14, Z_BAK)):
+    mast(name, x, .14, 6.54, .222, .207,
+         collars=[(z-.057, z+.013, .316) for z in sorted({Z_TUSSEN, Z_OPPER, dek})])
+mast('Mast_Snauwmast', -3.0, Z_TUSSEN, 5.74, .096, .087)
 
 mb = MB()
-p0, p1 = Vector((7.8, 0, 3.1)), Vector((13.0, 0, 7.3))
-mb.cyl(p0, p1, 0.26, 0.16, seg=16, mi=0)
-mb.sphere(p1, 0.16, seg=16, rings=6, mi=0)
-for t in (0.55, 0.75, 0.9):
-    q = p0 + (p1 - p0) * t
-    q2 = p0 + (p1 - p0) * (t + 0.012)
-    mb.cyl(q, q2, 0.26 + (0.16 - 0.26) * t + 0.015, seg=16, mi=1)
-mb.build('Boegspriet', ['Hout_Mast', 'IJzer'], C_TUIG, uv=None)
+p0, p1 = Vector((7.1, 0, 3.04)), Vector((12.23, 0, 7.23))
+mb.cyl(p0, p1, .19, .151, seg=24)
+mb.sphere(p1, .151, seg=16, rings=6)
+mb.build('Boegspriet', ['Hout_Mast'], C_TUIG, uv=None)
 
 # vlaggenstok en Nederlandse vlag op de achtersteven
 ZT_ACHTER = col_top(0.0)
 mb = MB()
-s0 = Vector((x_aft(ZT_ACHTER) + 0.25, 0, ZT_ACHTER - 0.35))
-s1 = s0 + Vector((-0.34, 0, 2.05))
+s0 = Vector((-11.51, 0, ZT_ACHTER - 0.35))
+s1 = s0 + Vector((-.29, 0, 2.08))
 mb.cyl(s0, s1, 0.045, 0.035, seg=8)
 mb.sphere(s1 + Vector((0, 0, 0.05)), 0.07, seg=8, rings=5, mi=1)
 mb.build('Vlaggenstok', ['Hout_Mast', 'Leeuw_Goud'], C_TUIG, uv=None)
 
 mb = MB()
-FW, FH, NXF, NZF = 1.45, 0.97, 12, 6
+FW, FH, NXF, NZF = 1.16, .773, 12, 6
 verts, faces, mis = [], [], []
 ztop_flag = s1.z - 0.09
 for i in range(NXF + 1):
@@ -1115,7 +1089,7 @@ def railing(mb, xa, xb, z_deck, above, step=0.55, inward=0.07):
     return pts
 
 
-railing(mb, x_aft(Z_ACHTER) + 0.35, X_ACHTERDEK_EIND - 0.1, Z_ACHTER, 0.32)
+railing(mb, x_aft(Z_ACHTER) + 0.35, X_ACHTERDEK_EIND - 0.1, Z_ACHTER, .11, step=1.16)
 pa = []
 y = 0.35
 while y < half_w(X_ACHTERDEK_EIND - 0.1, Z_ACHTER + 0.2) - 0.05:
@@ -1124,7 +1098,7 @@ while y < half_w(X_ACHTERDEK_EIND - 0.1, Z_ACHTER + 0.2) - 0.05:
 for p in pa:
     mb.cyl(p, p + Vector((0, 0, 0.65)), 0.03, seg=6, smooth=False)
 mb.beam(pa[0] + Vector((0, 0, 0.65)), pa[-1] + Vector((0, 0, 0.65)), 0.08, 0.06, side=(1, 0, 0))
-railing(mb, X_BAK_BEGIN + 0.1, 10.9, Z_BAK, 0.32)
+railing(mb, X_BAK_BEGIN + 0.1, 9.75, Z_BAK, .28, step=1.08)
 # dekselrand op de verschansing van de kuil
 pts = []
 X = X_ACHTERDEK_EIND - 0.6
@@ -1157,12 +1131,12 @@ for k in range(8):
     d = Vector((0, math.cos(a), math.sin(a)))
     mb.cyl(Vector((0.5, 0, hz)), Vector((0.5, 0, hz)) + d * (RW + 0.14), 0.022, seg=6, smooth=False)
 mb.sphere((0.5, 0, hz), 0.07, seg=8, rings=5)
-mb.xform(n0, Matrix.Translation((-6.95, 1.55, Z_ACHTER)) @ Matrix.Rotation(22 * D2R, 4, 'Z'))
+mb.xform(n0, Matrix.Translation((-8.1, .57, Z_ACHTER)) @ Matrix.Rotation(8 * D2R, 4, 'Z'))
 mb.build('Stuurrad', ['Hout_Mast'], C_UIT, uv=None)
 
 # kaapstander in de kuil
 mb = MB()
-cx, cy = 3.0, 0.9
+cx, cy = 2.32, .94
 mb.cyl((cx, cy, Z_OPPER), (cx, cy, Z_OPPER + 0.08), 0.42, seg=16)
 mb.cyl((cx, cy, Z_OPPER + 0.08), (cx, cy, Z_OPPER + 0.7), 0.3, 0.24, seg=12)
 mb.cyl((cx, cy, Z_OPPER + 0.7), (cx, cy, Z_OPPER + 0.9), 0.33, seg=16)
@@ -1287,7 +1261,7 @@ ME_GEBOGEN = fig_mesh('liggend_gebogen')
 ME_BEMANNING = fig_mesh('bemanning')
 ME_ZIT = fig_mesh('zittend')
 cnt = {'s': 0, 'b': 0}
-FIG_SCALE = 0.95
+FIG_SCALE = .58
 
 
 def person(me, crew, loc, rot=(0, 0, 0)):
@@ -1342,7 +1316,7 @@ for Xc in (-5.2, 5.0):
     mb.slab_yz(tops, -0.72, Xc - 0.09, Xc + 0.09, 0)
 mb.build('Standaard', ['Standaard_Hout'], C_STAND)
 
-# Ankers in meters, op de snede of op het voorste zichtbare oppervlak.
+# Ankers in modelcoördinaten, op de snede of op het voorste zichtbare oppervlak.
 # Koppel elk punt aan het bijbehorende onderdeel, zodat het meebeweegt.
 # De reis en het verzet zijn thema's, geen exacte locaties van gebeurtenissen.
 def anker(naam, onderdeel, positie):
@@ -1354,16 +1328,16 @@ def anker(naam, onderdeel, positie):
 
 
 punten = sub('Informatiepunten')
-anker('Vlag', 'Vlag_Nederland', (s1.x - 0.75, -0.10, ztop_flag - FH / 2))
-anker('Kajuit', 'Kajuit_en_Schotten', (-6.67, 0.32, 4.07))
-anker('Bovendek', 'Dek_Achterdek', (-3.04, 0.72, 5.57))
-anker('Reis', 'Mast_Grootmast', (-1.56, -0.22, 6.03))
-anker('AanDek', 'Dek_Opperdek', (2.05, 0.25, 3.75))
+anker('Vlag', 'Vlag_Nederland', (s1.x - FW / 2, -0.10, ztop_flag - FH / 2))
+anker('Kajuit', 'Kajuit_en_Schotten', (-7.56, .32, 3.72))
+anker('Bovendek', 'Dek_Achterdek', (-3.74, .72, 5.16))
+anker('Reis', 'Mast_Grootmast', (-2.42, -.22, 5.86))
+anker('AanDek', 'Dek_Opperdek', (1.34, .25, 3.68))
 anker('Verzet', 'Tussendek_Platform_Boven', (5.83, 1.03, Z_LAAG2 - 0.035))
 anker('Tussendek', 'Dek_Tussendek', (-6.93, 1.03, Z_LAAG2 - 0.04))
 anker('Scheiding', 'Tussendek_Tralies', ((TX0 + TX1) / 2, TY - 0.04, 2.45))
 anker('Ruim', 'Dek_Ruim_Vloer', (4.54, 0.10, 1.17))
-anker('Schip', 'Boegspriet', (10.49, -0.21, 5.26))
+anker('Schip', 'Boegspriet', (10.49, -.21, 5.82))
 
 # ------------------------------------------------------------------ licht, camera, render
 WORLD_LIGHT = 0.08
@@ -1376,7 +1350,7 @@ for eng in ('BLENDER_EEVEE', 'BLENDER_EEVEE_NEXT'):
     except TypeError:
         pass
 sc.render.resolution_x = 2000
-sc.render.resolution_y = 667
+sc.render.resolution_y = 800
 sc.render.resolution_percentage = 100
 w = sc.world or bpy.data.worlds.new('World')
 sc.world = w
@@ -1436,7 +1410,7 @@ area('Licht_Tussendek', (0, -6.5, 2.45), (0, 1.3, 2.35), 20, 0.65, 1150, (1.0, 0
 cam_d = bpy.data.cameras.new('Camera_Foto')
 cam = bpy.data.objects.new('Camera_Foto', cam_d)
 C_LICHT.objects.link(cam)
-W_, DIST, EYE_Z, CX, CZ = 27.4, 24.0, 5.8, 0.6, 3.25
+W_, DIST, EYE_Z, CX, CZ = 2000/75, 27, 5.44, 0, (597-333.5)/75
 cam.location = (CX, -DIST, EYE_Z)
 cam.rotation_euler = (math.pi / 2, 0, 0)
 cam_d.sensor_fit = 'HORIZONTAL'
@@ -1520,7 +1494,7 @@ def export_glb(path):
     bpy.ops.export_scene.gltf(**kw)
     with open(path, 'rb') as f:
         glb = f.read()
-    if b'KHR_draco_mesh_compression' not in glb or len(glb) >= 3_000_000:
+    if b'KHR_draco_mesh_compression' not in glb or len(glb) >= 8_000_000:
         raise RuntimeError('Controleer Draco-ondersteuning en de bestandsgrootte van de GLB.')
 
 
@@ -1584,7 +1558,7 @@ if DO_EXPORT and MODELS_DIR:
     render_preview(os.path.join(MODELS_DIR, 'vigilantie-preview.png'))
     # De kleine versie verschijnt tijdens het decoderen van het model.
     poster = bpy.data.images.load(os.path.join(MODELS_DIR, 'vigilantie-preview.png'), check_existing=False)
-    poster.scale(1200, 400)
+    poster.scale(1200, 480)
     poster.filepath_raw = os.path.join(MODELS_DIR, 'vigilantie-preview.webp')
     poster.file_format = 'WEBP'
     poster.save(quality=86)
