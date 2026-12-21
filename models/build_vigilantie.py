@@ -184,7 +184,7 @@ mat_wood('Hout_Kiel', (0.66, 0.40, 0.19))
 mat_wood('Hout_Vat', (0.50, 0.22, 0.09), 0.32)
 mat_wood('Standaard_Hout', (0.22, 0.13, 0.08), 0.45)
 mat('Hout_Vat_Band', (0.16, 0.08, 0.04), 0.45)
-mat('Hout_Mast', (0.58, 0.26, 0.11), 0.35)
+mat('Hout_Mast', (0.506, 0.276, 0.165), 0.35)
 mat('Hout_Deur', (0.56, 0.36, 0.18))
 mat('Donker', (0.07, 0.05, 0.04), 0.8)
 mat('IJzer', (0.10, 0.10, 0.10), 0.5, 0.6)
@@ -696,53 +696,52 @@ mb.build('Dekbalken', ['Hout_Balk'], C_ROMP)
 
 
 # ------------------------------------------------------------------ interieur
-def stair(mb, p0, p1, width=0.55, mi=0, tread=0.26):
-    p0, p1 = Vector(p0), Vector(p1)
-    side = Vector((0, 1, 0)) * (width / 2)
-    for sgn in (-1, 1):
-        mb.beam(p0 + side * sgn, p1 + side * sgn, 0.05, 0.16, mi, side=(0, 0, 1))
-    L = (p1 - p0).length
-    n = max(2, int(L / tread))
-    for k in range(1, n):
-        q = p0 + (p1 - p0) * (k / n)
-        mb.box(q.x - 0.1, q.x + 0.1, q.y - width / 2, q.y + width / 2, q.z - 0.03, q.z + 0.03, mi)
-
-
-# kajuit onder het achterdek
+# Kajuit, paneeldeur, opstanden en open vakken naar de zaagsnede.
 mb = MB()
-Y_BACK = 2.45
-zc0, zc1 = Z_OPPER, Z_ACHTER - 0.10
-KAJUIT_X = (-9.17, -7.28, -6.11, -4.75, -3.77)
-for X in KAJUIT_X:
-    w = min(Y_BACK, half_w(X, zc0 + 0.05) - 0.03)
-    if w > 0.3:
-        mb.box(X - 0.03, X + 0.03, 0.0, w, zc0, zc1, 0)
-mb.box(X_ACHTERDEK_EIND - 0.06, X_ACHTERDEK_EIND, 0.0, half_w(X_ACHTERDEK_EIND, 4.3) - 0.02, zc0, zc1, 0)
-edges = list(KAJUIT_X) + [X_ACHTERDEK_EIND]
-for xa_, xb_ in zip(edges, edges[1:]):
-    yb = min(Y_BACK, half_w(xa_, zc0 + 0.05) - 0.05, half_w(xb_, zc0 + 0.05) - 0.05)
-    if yb > 0.6:
-        mb.box(xa_, xb_, yb, yb + 0.05, zc0, zc1, 0)
-mb.box(-5.95, -5.4, Y_BACK - 0.03, Y_BACK, zc0, zc0 + 1.45, 1)            # deur
-mb.box(-5.75, -5.6, Y_BACK - 0.05, Y_BACK - 0.03, zc0 + 0.7, zc0 + 0.78, 2)  # klink
-for X in (5.14, 6.24, 7.41, 8.58):
-    w = min(2.6, half_w(X, Z_OPPER + 0.05) - 0.03)
-    if w > 0.3:
-        mb.box(X - 0.03, X + 0.03, 0.0, w, Z_OPPER, Z_BAK - 0.10, 0)
-mb.box(X_BAK_BEGIN, X_BAK_BEGIN + 0.06, 0.0, half_w(X_BAK_BEGIN, 4.1) - 0.02, Z_OPPER + 1.0, Z_BAK - 0.10, 0)
+z0, z1 = Z_OPPER, Z_ACHTER-.1
+for X in (-10.23, -8.24, -4.74, X_ACHTERDEK_EIND):
+    mb.box(X-.04, X+.04, .01, half_w(X,z0)-.02, z0, z1)
+for xa, xb, y in ((-10.23,-8.24,.62), (-8.24,-4.74,1.42), (-4.74,-3.2,2.25)):
+    mb.box(xa, xb, y, y+.05, z0, z1)
+    mb.box(xa, xb, y-.035, y, z0, z0+.06, 1)
+mb.box(-10.23, -8.36, .03, .62, z0, z1, 0)
+mb.box(-10.22, -8.34, .01, .6, z1-.18, z1, 0)
+mb.box(-11.25, -10.92, .01, .62, z0, z0+.52)
+mb.box(-11.44, -10.88, .01, .62, z0+.52, z0+.58, 1)
+for i in range(6):
+    x = -7.18+i*.084
+    mb.box(x, x+.08, 1.36, 1.42, z0, z0+1.31, 1)
+for z in (z0+.08, z0+1.15):
+    mb.box(-7.2, -6.66, 1.33, 1.36, z, z+.068, 1)
+mb.cyl((-6.74,1.30,z0+.74), (-6.74,1.36,z0+.74), .024, mi=2)
+for X in (X_BAK_BEGIN, 5.57, 6.94, 8.44):
+    w = min(2.6, half_w(X, Z_OPPER + .05)-.03)
+    mb.box(X-.045, X+.045, .0, w, Z_OPPER, Z_BAK-.1)
+mb.box(6.52,6.94,0,.68,Z_OPPER,Z_BAK-.1)
+mb.box(3.35, X_BAK_BEGIN, 1.83, 2.82, Z_BAK-.1, Z_BAK)
+mb.box(3.83, X_BAK_BEGIN, .02, 1.83, Z_OPPER, Z_BAK-.1)
+mb.box(3.73, X_BAK_BEGIN, .02, 2.22, Z_BAK-.1, Z_BAK)
 mb.build('Kajuit_en_Schotten', ['Hout_Wand', 'Hout_Deur', 'IJzer'], C_INT)
 
+# Achtersteven met brede roerkoning, gefreesde bies, lichte las en kroonlijst.
 mb = MB()
-stair(mb, (-5.85, 1.3, Z_OPPER), (-6.95, 1.3, Z_ACHTER))
-stair(mb, (-4.9, 0.75, Z_TUSSEN), (-5.8, 0.75, Z_OPPER))
-stair(mb, (3.2, 1.7, Z_OPPER), (3.72, 1.7, Z_BAK))
-stair(mb, (2.55, 0.8, Z_RUIM), (2.55 - 0.9, 0.8, Z_TUSSEN))
-mb.build('Trappen', ['Hout_Balk'], C_INT)
+for za,zb,mi in ((.01,3.54,0),(3.56,4.35,0),(4.35,5.02,1),(5.02,5.44,0)):
+    mb.ribbon([((x_aft(z)-.20,z), (x_aft(z)+.21,z)) for z in (za,zb)], -.085,.38,mi)
+    for dx in (-.17,.165):
+        mb.beam((x_aft(za)+dx,-.09,za), (x_aft(zb)+dx,-.09,zb),.018,.021,2)
+mb.ribbon([((-11.08,2.94),(-10.82,2.94)),((-11.55,3.61),(-11.06,3.61)),
+           ((-12.14,5.23),(-11.97,5.23))],-.03,.27,0)
+mb.ribbon([((-12.30,5.45),(-12.29,5.38)),((-11.35,5.25),(-11.35,5.19)),
+           ((-9.78,5.13),(-9.78,5.07))],0,.37,0)
+mb.ribbon([((-10.53,.0),(-9.94,0)),((-10.96,1.52),(-10.37,1.52)),
+           ((-11.49,3.53),(-10.91,3.53))], -.04,.28,0)
+mb.box(-10.15,-7.35,-.015,.29,0,.26,0)
+mb.build('Achtersteven_Snijwerk', ['Hout_Kiel','Hout_Wand','Hout_Deur'], C_ROMP)
 
 # slaapplatforms in het tussendek: twee lagen langs de wand
-Z_LAAG1 = Z_TUSSEN + 0.10
-Z_LAAG2 = Z_TUSSEN + 0.69
-Y_LAAG1, Y_LAAG2 = 1.08, 1.08
+Z_LAAG1 = Z_TUSSEN + .035
+Z_LAAG2 = Z_TUSSEN + .45
+Y_LAAG1, Y_LAAG2 = .76, 1.85
 deck('Tussendek_Platform_Onder', Z_LAAG1, 0.06, -8.9, 9.0, y_in=Y_LAAG1, coll=C_INT, mat_name='Hout_Dek_Tussendek')
 deck('Tussendek_Platform_Boven', Z_LAAG2, 0.06, -8.9, 9.0, y_in=Y_LAAG2, coll=C_INT, mat_name='Hout_Dek_Tussendek')
 POST_DX = 1.15
@@ -754,52 +753,113 @@ while X < 9.0:
 mb = MB()
 for X in BAYS:
     # Draagstijlen tussen de voorste rij en de mensen dichter bij de scheepswand.
-    if half_w(X, Z_LAAG1) > 1.69:
-        mb.box(X - 0.035, X + 0.035, 1.56, 1.63, Z_TUSSEN, Z_OPPER - 0.24, 0)
-for X in (-7.9, -5.1, -2.9, 3.25, 5.2, 8.0):
+    if half_w(X, Z_LAAG1) > 1.96:
+        mb.box(X - 0.035, X + 0.035, 1.85, 1.92, Z_TUSSEN, Z_OPPER - 0.24, 0)
+for X in (-8.88, -3.76, -.58, 2.08, 2.77, 6.94):
     if half_w(X, Z_TUSSEN) > 0.4:
         mb.box(X - 0.06, X + 0.06, 0.06, 0.18, Z_TUSSEN, Z_OPPER - 0.24, 0)
-for X in (-6.4, -2.8, 0.25, 2.9, 5.0):
+for X in (-8.87, -7.43, -3.76, -.58, 2.08, 2.77):
     mb.box(X - 0.07, X + 0.07, 0.06, 0.2, Z_RUIM, Z_TUSSEN - 0.24, 0)
 mb.build('Staanders', ['Hout_Balk'], C_INT)
 
-# tralies / afscheiding midden in het tussendek
+# tralies en zijschot onder het grote luik
+TX0, TX1, TY = -.43, 1.50, .49
+mat_wood('Hout_Licht', (.96, .76, .47))
+mat('Klinknagel', (.77, .55, .30), .36, .44)
 mb = MB()
-TX0, TX1, TY = 0.35, 2.2, 0.65
-X = TX0
-while X <= TX1 + 1e-6:
-    mb.cyl((X, TY, Z_TUSSEN), (X, TY, Z_OPPER - 0.24), 0.024, seg=6, mi=0)
-    X += 0.115
-mb.beam((TX0 - 0.05, TY, Z_TUSSEN + 0.05), (TX1 + 0.05, TY, Z_TUSSEN + 0.05), 0.08, 0.1, 1)
-mb.beam((TX0 - 0.05, TY, Z_OPPER - 0.29), (TX1 + 0.05, TY, Z_OPPER - 0.29), 0.08, 0.1, 1)
-mb.build('Tussendek_Tralies', ['Hout_Mast', 'Hout_Balk'], C_INT)
+txe = TX1 - .16
+tz0, tz1 = Z_TUSSEN + .063, Z_OPPER - .10
+mb.box(TX0 - .035, txe + .04, TY - .048, TY + .048, Z_TUSSEN, tz0, 0)
+mb.beam((txe, TY, tz0 - .032), (TX1, .014, tz0 - .032), .063, .064, 0, side=(1, 0, 0))
+for z in (tz0, tz1 - .054):
+    mb.box(TX0 - .035, txe + .04, TY - .06, TY + .06, z, z + .054, 0)
+    mb.beam((txe, TY, z + .027), (TX1, .014, z + .027), .083, .054, 0, side=(1, 0, 0))
+mb.beam((txe, TY, (tz0 + tz1)/2), (TX1, .014, (tz0 + tz1)/2),
+        .050, tz1 - tz0 - .10, 1, side=(1, 0, 0))
+for i in range(12):
+    x = TX0 + (txe - TX0) * i/11
+    mb.box(x - .037, x + .037, TY - .034, TY + .034, tz0 + .054, tz1 - .054, 1)
+    for z in (tz0 + .027, tz1 - .027):
+        mb.cyl((x, TY - .06, z), (x, TY - .071, z), .014, seg=6, mi=2)
+mb.build('Tussendek_Tralies', ['Hout_Balk', 'Hout_Licht', 'Klinknagel'], C_INT)
 
-# luik met rooster op het opperdek
+
+# Ladders met platte treden, twee boven elkaar naast de kajuitdeur.
+def ladder(mb, x0, x1, y0, y1, z0, z1, n):
+    for y in (y0, y1):
+        mb.beam((x0, y, z0), (x1, y, z1), .048, .087)
+    for k in range(1, n):
+        t = k/n
+        x, z = x0 + t*(x1-x0), z0 + t*(z1-z0)
+        mb.box(x - .058, x + .058, y0 + .023, y1 - .023, z - .020, z + .020, 1)
+
+
 mb = MB()
-hx0, hx1, hy0, hy1 = 0.3, 2.25, 0.3, 1.35
-zt = Z_OPPER + 0.15
-mb.box(hx0, hx1, hy0, hy0 + 0.08, Z_OPPER, zt, 0)
-mb.box(hx0, hx1, hy1 - 0.08, hy1, Z_OPPER, zt, 0)
-mb.box(hx0, hx0 + 0.08, hy0, hy1, Z_OPPER, zt, 0)
-mb.box(hx1 - 0.08, hx1, hy0, hy1, Z_OPPER, zt, 0)
-y = hy0 + 0.13
-while y < hy1 - 0.1:
-    mb.box(hx0 + 0.08, hx1 - 0.08, y - 0.02, y + 0.02, zt - 0.03, zt, 0)
-    y += 0.12
-X = hx0 + 0.13
-while X < hx1 - 0.1:
-    mb.box(X - 0.02, X + 0.02, hy0 + 0.08, hy1 - 0.08, zt - 0.05, zt - 0.02, 0)
-    X += 0.12
-mb.build('Luik_Rooster', ['Hout_Balk'], C_INT)
+ladder(mb, -6.02, -7.08, .045, .78, Z_TUSSEN, Z_OPPER - .04, 7)
+ladder(mb, -6.02, -7.08, .045, .78, Z_OPPER, Z_ACHTER - .04, 9)
+ladder(mb, 2.66, 3.38, 1.93, 2.55, Z_OPPER, Z_BAK - .04, 7)
+mb.build('Trappen', ['Hout_Licht', 'Hout_Dek'], C_INT)
 
-# geschutpoorten (donkere openingen in de verschansing)
+
+# Gekruiste latjes, met een donkere bodem onder de vierkante mazen.
+def rooster(mb, xa, xb, ya, yb, z, nx, ny):
+    b = .037
+    mb.box(xa, xb, ya, yb, z + .001, z + .004, 2)
+    for y in (ya, yb-b):
+        mb.box(xa, xb, y, y+b, z, z+.040, 0)
+    for x in (xa, xb-b):
+        mb.box(x, x+b, ya+b, yb-b, z, z+.040, 0)
+    for k in range(1, nx):
+        x = xa+b + (xb-xa-2*b)*k/nx
+        mb.box(x-.015, x+.015, ya+b, yb-b, z+.006, z+.037, 1)
+    for k in range(1, ny):
+        y = ya+b + (yb-ya-2*b)*k/ny
+        mb.box(xa+b, xb-b, y-.015, y+.015, z+.007, z+.035, 1)
+
+
 mb = MB()
-PORTS = (-1.15, 0.05, 1.5, 2.75)
-for X in PORTS:
-    w = half_w(X, Z_OPPER + 0.75)
-    mb.box(X - 0.17, X + 0.17, w - 0.02, w + 0.14, Z_OPPER + 0.57, Z_OPPER + 0.93, 0)
-mb.build('Geschutpoorten', ['Donker'], C_ROMP, uv=None)
+rooster(mb, TX0, TX1, .012, .87, Z_OPPER, 22, 9)
+rooster(mb, 3.36, 4.38, .016, .60, Z_OPPER, 14, 7)
+for z in (Z_TUSSEN, Z_OPPER, Z_ACHTER):
+    rooster(mb, -7.08, -6.02, .014, .77, z, 13, 9)
+mb.build('Luik_Rooster', ['Hout_Dek', 'Hout_Balk', 'Donker'], C_INT)
 
+
+# Twee korte kettingen bij de voet van de grote mast. De ovale schakels
+# liggen om en om plat en op hun kant, samen in één ijzeren mesh.
+mb = MB()
+for x0, y0, x1, y1 in ((-2.20, 1.07, -1.65, .49), (-1.65, .49, -1.28, 1.69)):
+    n = round(math.hypot(x1-x0, y1-y0)/.067)
+    for i in range(n + 1):
+        t = i/n
+        x = x0 + (x1-x0)*t + .055*math.sin(math.pi*t)
+        y = y0 + (y1-y0)*t
+        a = math.atan2(y1-y0, x1-x0 + .055*math.pi*math.cos(math.pi*t))
+        start = len(mb.v)
+        mb.torus((0, 0, 0), (0, 0, 1), .026, .0078, segR=10, segr=5)
+        mb.xform(start, Matrix.Translation((x, y, Z_OPPER + (.034 if i%2 else .018))) @
+                 Matrix.Rotation(a, 4, 'Z') @ Matrix.Rotation((84 if i%2 else 11)*D2R, 4, 'X') @
+                 Matrix.Diagonal((1.66, 1, 1, 1)))
+for x, y in ((-2.20, 1.07), (-1.65, .49), (-1.28, 1.69)):
+    mb.box(x-.067, x+.067, y-.054, y+.054, Z_OPPER, Z_OPPER+.022, 1)
+    mb.cyl((x, y, Z_OPPER+.022), (x, y, Z_OPPER+.071), .017, seg=8)
+    mb.cyl((x, y, Z_OPPER+.071), (x, y, Z_OPPER+.081), .035, seg=8)
+mb.build('Opperdek_Kettingen', ['IJzer', 'Klinknagel'], C_INT, uv=None)
+
+# Kleine poorten in de opstaande boord en drie verdiepte geschutpoorten.
+mb = MB()
+PORTS = (-2.13, .15, 2.36)
+for X, z, r in ([(x, 3.66, .176) for x in PORTS] +
+                [(x, 4.23, .081) for x in (-2.16,-1.15,.16,1.36,1.88,3.08)]):
+    w = half_w(X, z)-.055
+    mb.box(X-r, X+r, w-.04, w+.04, z-r, z+r)
+    for sgn in (-1, 1):
+        a, b = X+sgn*r, z+sgn*r
+        mb.box(a-.018, a+.018, w-.085, w, z-r, z+r, 1)
+        mb.box(X-r-.018, X+r+.018, w-.085, w, b-.018,b+.018, 1)
+    if r < .1:
+        mb.box(X-r+.01, X+r-.01, w-.045,w-.042,z,z+r-.01,2)
+mb.build('Geschutpoorten', ['Donker','Hout_Deur','Zak_Wit'], C_ROMP)
 
 # ------------------------------------------------------------------ lading in het ruim
 def put(me, name, loc, rot=(0, 0, 0), scale=(1, 1, 1), coll=C_LAD):
@@ -869,7 +929,7 @@ def sack_mesh(name):
     return cargo_mesh(mb.build(name, ['Zak_Wit'], C_LAD, uv=None))
 
 
-mat_wood('Vat_Eik', (.66, .375, .19), .31)
+mat_wood('Vat_Eik', (.62, .365, .205), .31)
 ME_VAT = barrel_mesh('Vat')
 ME_ZAK = sack_mesh('Zak_Rol')
 n_vat, n_zak = [0], [0]
@@ -1084,30 +1144,24 @@ def railing(mb, xa, xb, z_deck, above, step=0.55, inward=0.07):
         mb.cyl(p, Vector((p.x, p.y, ztop)), 0.03, seg=6, smooth=False)
     for (a, za), (b, zb_) in zip(pts, pts[1:]):
         mb.beam((a.x, a.y, za), (b.x, b.y, zb_), 0.08, 0.06, side=(0, 1, 0))
-        zm_a, zm_b = (z_deck + za) / 2, (z_deck + zb_) / 2
-        mb.cyl((a.x, a.y, zm_a), (b.x, b.y, zm_b), 0.018, seg=6, smooth=False)
     return pts
 
 
 railing(mb, x_aft(Z_ACHTER) + 0.35, X_ACHTERDEK_EIND - 0.1, Z_ACHTER, .11, step=1.16)
-pa = []
-y = 0.35
-while y < half_w(X_ACHTERDEK_EIND - 0.1, Z_ACHTER + 0.2) - 0.05:
-    pa.append(Vector((X_ACHTERDEK_EIND - 0.1, y, Z_ACHTER)))
-    y += 0.55
-for p in pa:
-    mb.cyl(p, p + Vector((0, 0, 0.65)), 0.03, seg=6, smooth=False)
-mb.beam(pa[0] + Vector((0, 0, 0.65)), pa[-1] + Vector((0, 0, 0.65)), 0.08, 0.06, side=(1, 0, 0))
-railing(mb, X_BAK_BEGIN + 0.1, 9.75, Z_BAK, .28, step=1.08)
-# dekselrand op de verschansing van de kuil
+# Opstaande beschutting naast de snauwmast. Langs de kuil staat een open reling.
+mb.ribbon([((-4.18, Z_ACHTER),(-3.29,Z_ACHTER)),((-4.18,5.15),(-3.29,5.15)),
+           ((-3.90,5.45),(-3.29,5.64))], .87,.96)
+railing(mb, 3.35, 9.75, Z_BAK, .28, step=1.08)
 pts = []
-X = X_ACHTERDEK_EIND - 0.6
-while X <= X_BAK_BEGIN + 0.6 + 1e-6:
-    zt = sheer(X)
-    pts.append(Vector((X, half_w(X, zt - 0.02) + 0.03, zt + 0.03)))
-    X += 0.4
-for a, b in zip(pts, pts[1:]):
-    mb.beam(a, b, 0.2, 0.06, side=(0, 1, 0))
+for k in range(6):
+    x = -3.17 + 1.18*k
+    z = sheer(x)
+    w = half_w(x,z-.03)
+    mb.cyl((x,w,z-.03),(x,w,z+.33),.023,seg=6)
+    pts.append((x,w,z+.33))
+for a,b in zip(pts,pts[1:]):
+    mb.beam(a,b,.055,.047)
+
 mb.build('Relingen', ['Hout_Balk'], C_UIT)
 
 # stuurrad met trommel op het achterdek
@@ -1149,15 +1203,15 @@ mb.build('Kaapstander', ['Hout_Mast'], C_UIT, uv=None)
 
 # twee kanonnen bij de poorten
 mb = MB()
-for X in (PORTS[0], PORTS[2]):
+for X in PORTS:
     w = half_w(X, Z_OPPER + 0.75)
     y1 = w - 0.25
     mb.box(X - 0.28, X + 0.28, y1 - 0.75, y1, Z_OPPER + 0.1, Z_OPPER + 0.42, 0)
     for yy in (y1 - 0.65, y1 - 0.1):
         for sx in (-1, 1):
             mb.cyl((X + sx * 0.3, yy, Z_OPPER + 0.1), (X + sx * 0.24, yy, Z_OPPER + 0.1), 0.1, seg=10, mi=0)
-    mb.cyl((X, y1 - 1.05, Z_OPPER + 0.73), (X, w + 0.05, Z_OPPER + 0.75), 0.13, 0.09, seg=12, mi=1)
-    mb.sphere((X, y1 - 1.05, Z_OPPER + 0.73), 0.1, seg=10, rings=5, mi=1)
+    mb.cyl((X, y1 - 1.05, Z_OPPER + 0.65), (X, w + 0.05, Z_OPPER + 0.65), 0.107, 0.09, seg=12, mi=1)
+    mb.sphere((X, y1 - 1.05, Z_OPPER + 0.65), 0.1, seg=10, rings=5, mi=1)
 mb.build('Kanonnen', ['Hout_Balk', 'IJzer'], C_UIT)
 
 
@@ -1333,9 +1387,9 @@ anker('Kajuit', 'Kajuit_en_Schotten', (-7.56, .32, 3.72))
 anker('Bovendek', 'Dek_Achterdek', (-3.74, .72, 5.16))
 anker('Reis', 'Mast_Grootmast', (-2.42, -.22, 5.86))
 anker('AanDek', 'Dek_Opperdek', (1.34, .25, 3.68))
-anker('Verzet', 'Tussendek_Platform_Boven', (5.83, 1.03, Z_LAAG2 - 0.035))
-anker('Tussendek', 'Dek_Tussendek', (-6.93, 1.03, Z_LAAG2 - 0.04))
-anker('Scheiding', 'Tussendek_Tralies', ((TX0 + TX1) / 2, TY - 0.04, 2.45))
+anker('Verzet', 'Tussendek_Platform_Boven', (5.15, .55, Z_LAAG2 - .035))
+anker('Tussendek', 'Dek_Tussendek', (-7.47, .44, Z_LAAG2 - .04))
+anker('Scheiding', 'Tussendek_Tralies', ((TX0 + TX1) / 2, TY - .09, 2.33))
 anker('Ruim', 'Dek_Ruim_Vloer', (4.54, 0.10, 1.17))
 anker('Schip', 'Boegspriet', (10.49, -.21, 5.82))
 
