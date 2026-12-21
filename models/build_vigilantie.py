@@ -49,77 +49,29 @@ def reset():
 reset()
 
 
-# ------------------------------------------------------------------ houttextuur (procedureel, met numpy)
-def make_wood_image(name, size=1024, planks=8, seed=11):
-    """Naadloze textuur met planken langs U: nerf, kopse naden en donkere naden tussen de planken.
-    In UV beslaat één tegel 4 m in de lengte en 2 m in de breedte (8 planken van 25 cm)."""
-    rng = np.random.default_rng(seed)
-    H = W = size
-    u = (np.arange(W) + 0.5) / W
-    v = (np.arange(H) + 0.5) / H
-    U, V = np.meshgrid(u, v)
-    pv = V * planks
-    p = np.floor(pv).astype(int)
-    t = pv - p
-    cols = np.broadcast_to(np.arange(W), (H, W))
-    tone = rng.uniform(0.88, 1.06, planks)
-    warm = rng.uniform(-0.035, 0.035, planks)
-    freq = rng.uniform(5.0, 11.0, planks)
-    phase = rng.uniform(0, 1, planks)
-    wob = np.zeros((planks, W))
-    for k in range(planks):
-        for f in (1, 2, 3, 5, 8):
-            wob[k] += rng.uniform(0.03, 0.12) / f ** 0.6 * np.sin(2 * np.pi * (f * u + rng.uniform()))
-    WOB = wob[p, cols]
-    ring = 0.5 + 0.5 * np.sin(2 * np.pi * (t * freq[p] + WOB * 1.6 + phase[p]))
-    lum = tone[p] * (1 - 0.20 * ring ** 5 - 0.07 * ring)
-    # fijne vezels: per pixelrij een kleine afwijking, licht golvend langs U
-    fib = rng.normal(0, 1, H)
-    fib = np.convolve(np.concatenate([fib[-3:], fib, fib[:3]]), np.ones(3) / 3, mode='same')[3:-3]
-    lum *= 1 + 0.035 * fib[:, None] * (0.7 + 0.3 * np.sin(2 * np.pi * (3 * U + V)))
-    # kopse naden: twee per plank per tegel, met een andere toon voor de tweede plank
-    j = np.sort(rng.uniform(0, 1, (planks, 2)), axis=1)
-    j0, j1 = j[p, 0], j[p, 1]
-    board2 = (U >= j0) & (U < j1)
-    tone2 = rng.uniform(0.9, 1.08, planks)
-    lum *= np.where(board2, tone2[p], 1.0)
-    d = np.minimum(np.abs(U - j0), np.abs(U - j1))
-    d = np.minimum(d, 1 - d) * W
-    lum *= np.clip(0.42 + 0.58 * d / 1.6, 0.42, 1.0)
-    # naden tussen de planken en een kleine afschuining
-    e = np.minimum(t, 1 - t) * (H / planks)
-    lum *= np.clip(0.38 + 0.62 * e / 2.2, 0.38, 1.0)
-    lum *= 1 - 0.07 * np.exp(-e / 4.0)
-    # enkele kwasten
-    for _ in range(6):
-        cu, cv = rng.uniform(), rng.uniform()
-        du = np.minimum(np.abs(U - cu), 1 - np.abs(U - cu)) * 40
-        dv = np.minimum(np.abs(V - cv), 1 - np.abs(V - cv)) * 90
-        r2 = du ** 2 + dv ** 2
-        lum *= 1 - 0.35 * np.exp(-r2 / 0.6)
-    base = np.array([0.97, 0.86, 0.68])
-    rgb = np.empty((H, W, 4))
-    rgb[..., 0] = base[0] * lum * (1 + warm[p])
-    rgb[..., 1] = base[1] * lum
-    rgb[..., 2] = base[2] * lum * (1 - 1.5 * warm[p])
-    rgb[..., 3] = 1.0
-    np.clip(rgb, 0, 1, out=rgb)
-    img = bpy.data.images.new(name, W, H, alpha=False)
-    img.pixels.foreach_set(rgb.astype(np.float32).ravel())
-    path = os.path.join(bpy.app.tempdir or os.environ.get('TEMP', '.'), name + '.jpg')
-    img.filepath_raw = path
+# ------------------------------------------------------------------ houttextuur
+def make_wood_image(name):
+    """Eén gedeelde kleurkaart met grenen nerf uit de CC0-opname van D. Savva."""
+    src = bpy.data.images.load(os.path.join(MODELS_DIR,'wood_table_diff_1k.jpg'),check_existing=False)
+    w, h = src.size
+    data = np.empty((h,w,4), dtype=np.float32)
+    src.pixels.foreach_get(data.ravel())
+    bpy.data.images.remove(src)
+    # Houd de structuur van de planken, maar temper de donkere verwering
+    # van het ruwe oppervlak voor de fijn gepolijste schaal van het model.
+    grain = data[:,:,0]*.30 + data[:,:,1]*.6 + data[:,:,2]*.1
+    lum = 1 + .132 * np.log(np.maximum(.001,grain)/np.median(grain))
+    rgb = np.ones_like(data)
+    rgb[:,:,:3] = np.clip(lum[:,:,None]*[.859,.776,.653], .16, 1)
+    img = bpy.data.images.new(name, w, h, alpha=False)
+    img.pixels.foreach_set(rgb.ravel())
+    img.filepath_raw = os.path.join(bpy.app.tempdir, name+'.jpg')
     img.file_format = 'JPEG'
-    try:
-        img.save(quality=88)
-    except TypeError:
-        img.save()
+    img.save(quality=91)
     img.source = 'FILE'
-    img.filepath = path
     img.reload()
     img.pack()
-    mean = tuple(float(x) for x in rgb[..., :3].reshape(-1, 3).mean(axis=0))
-    return img, mean
-
+    return img, tuple(float(x) for x in rgb[:,:,:3].mean(axis=(0,1), dtype=np.float64))
 
 WOOD_IMG, WOOD_MEAN = make_wood_image('Hout_Planken')
 
@@ -172,26 +124,26 @@ def mat_wood(name, rgb, rough=0.62):
 
 
 # warm amber/honingkleurig zoals het museummodel; tussendek en ruim duidelijk donkerder
-mat_wood('Hout_Romp', (0.84, 0.56, 0.30))
-mat_wood('Hout_Romp_Tussendek', (0.56, 0.34, 0.17))
+mat_wood('Hout_Romp', (.86, .643, .375))
+mat_wood('Hout_Romp_Tussendek', (.36, .20, .12))
 mat_wood('Hout_Romp_Ruim', (0.40, 0.24, 0.12))
 mat_wood('Hout_Romp_Buiten', (0.78, 0.48, 0.24))
-mat_wood('Hout_Dek', (0.86, 0.62, 0.36))
-mat_wood('Hout_Dek_Tussendek', (0.60, 0.38, 0.20))
+mat_wood('Hout_Dek', (.77, .485, .263))
+mat_wood('Hout_Dek_Tussendek', (.69, .443, .286))
 mat_wood('Hout_Dek_Ruim', (0.44, 0.27, 0.14))
-mat_wood('Hout_Wand', (0.90, 0.68, 0.42))
+mat_wood('Hout_Wand', (.82, .585, .318))
 mat_wood('Hout_Balk', (0.70, 0.44, 0.22))
-mat_wood('Hout_Kiel', (0.66, 0.40, 0.19))
+mat_wood('Hout_Kiel', (.531, .309, .171))
 mat_wood('Hout_Vat', (0.50, 0.22, 0.09), 0.32)
 mat_wood('Standaard_Hout', (0.22, 0.13, 0.08), 0.45)
-mat('Hout_Vat_Band', (0.16, 0.08, 0.04), 0.45)
-mat('Hout_Mast', (0.506, 0.276, 0.165), 0.35)
+mat('Hout_Vat_Band', (.265, .13, .074), 0.45)
+mat_wood('Hout_Mast', (.46, .225, .116), 0.35)
 mat('Hout_Deur', (0.56, 0.36, 0.18))
 mat('Donker', (0.07, 0.05, 0.04), 0.8)
 mat('IJzer', (0.10, 0.10, 0.10), 0.5, 0.6)
 mat('Zak_Wit', (0.92, 0.90, 0.85), 0.9)
-mat('Leeuw_Rood', (0.46, 0.095, 0.109), 0.38)
-mat('Leeuw_Goud', (0.88, 0.68, 0.32), 0.31, 0.48)
+mat('Leeuw_Rood', (.40, .076, .088), 0.38)
+mat('Leeuw_Goud', (.78, .62, .349), 0.39, 0.38)
 mat('Vlag_Rood', (0.682, 0.110, 0.157), 0.8)
 mat('Vlag_Wit', (0.95, 0.95, 0.95), 0.8)
 mat('Vlag_Blauw', (0.129, 0.275, 0.545), 0.8)
@@ -719,7 +671,7 @@ for X in (X_BAK_BEGIN, 5.57, 6.94, 8.44):
     mb.box(X-.045, X+.045, .0, w, Z_OPPER, Z_BAK-.1)
 mb.box(6.52,6.94,0,.68,Z_OPPER,Z_BAK-.1)
 mb.box(3.35, X_BAK_BEGIN, 1.83, 2.82, Z_BAK-.1, Z_BAK)
-mb.box(3.83, X_BAK_BEGIN, .02, 1.83, Z_OPPER, Z_BAK-.1)
+mb.box(3.83, X_BAK_BEGIN, 1.62, 1.83, Z_OPPER, Z_BAK-.1)
 mb.box(3.73, X_BAK_BEGIN, .02, 2.22, Z_BAK-.1, Z_BAK)
 mb.build('Kajuit_en_Schotten', ['Hout_Wand', 'Hout_Deur', 'IJzer'], C_INT)
 
@@ -736,12 +688,14 @@ mb.ribbon([((-12.30,5.45),(-12.29,5.38)),((-11.35,5.25),(-11.35,5.19)),
 mb.ribbon([((-10.53,.0),(-9.94,0)),((-10.96,1.52),(-10.37,1.52)),
            ((-11.49,3.53),(-10.91,3.53))], -.04,.28,0)
 mb.box(-10.15,-7.35,-.015,.29,0,.26,0)
+mb.ribbon([((-10.34,.22),(-8.90,.22)),((-10.54,.66),(-9.02,.66)),
+           ((-10.69,1.26),(-9.84,1.26)),((-11.08,1.68),(-10.12,1.68))],-.01,.34,0)
 mb.build('Achtersteven_Snijwerk', ['Hout_Kiel','Hout_Wand','Hout_Deur'], C_ROMP)
 
 # slaapplatforms in het tussendek: twee lagen langs de wand
-Z_LAAG1 = Z_TUSSEN + .035
+Z_LAAG1 = Z_TUSSEN + .018
 Z_LAAG2 = Z_TUSSEN + .45
-Y_LAAG1, Y_LAAG2 = .76, 1.85
+Y_LAAG1, Y_LAAG2 = .65, 1.94
 deck('Tussendek_Platform_Onder', Z_LAAG1, 0.06, -8.9, 9.0, y_in=Y_LAAG1, coll=C_INT, mat_name='Hout_Dek_Tussendek')
 deck('Tussendek_Platform_Boven', Z_LAAG2, 0.06, -8.9, 9.0, y_in=Y_LAAG2, coll=C_INT, mat_name='Hout_Dek_Tussendek')
 POST_DX = 1.15
@@ -929,7 +883,7 @@ def sack_mesh(name):
     return cargo_mesh(mb.build(name, ['Zak_Wit'], C_LAD, uv=None))
 
 
-mat_wood('Vat_Eik', (.62, .365, .205), .31)
+mat_wood('Vat_Eik', (.56, .318, .181), .39)
 ME_VAT = barrel_mesh('Vat')
 ME_ZAK = sack_mesh('Zak_Rol')
 n_vat, n_zak = [0], [0]
@@ -1002,7 +956,12 @@ def mast(name, X, z0, z1, r0, r1, collars=(), bands=()):
     for zz in bands:
         rr = r0 + (r1 - r0) * (zz - z0) / (z1 - z0) + 0.015
         mb.cyl((X, 0, zz), (X, 0, zz + 0.07), rr, seg=16, mi=1)
-    return mb.build(name, ['Hout_Mast', 'IJzer'], C_TUIG, uv=None)
+    ob = mb.build(name, ['Hout_Mast', 'IJzer'], C_TUIG, uv='box')
+    uv = ob.data.uv_layers.active.data
+    for loop in ob.data.loops:
+        p = ob.data.vertices[loop.vertex_index].co
+        uv[loop.index].uv = p.z/3.3, (p.x+p.y)/1.9
+    return ob
 
 
 for name, x, dek in (('Mast_Grootmast', -2.42, Z_OPPER), ('Mast_Fokkemast', 6.14, Z_BAK)):
@@ -1014,7 +973,10 @@ mb = MB()
 p0, p1 = Vector((7.1, 0, 3.04)), Vector((12.23, 0, 7.23))
 mb.cyl(p0, p1, .19, .151, seg=24)
 mb.sphere(p1, .151, seg=16, rings=6)
-mb.build('Boegspriet', ['Hout_Mast'], C_TUIG, uv=None)
+spriet = mb.build('Boegspriet', ['Hout_Mast'], C_TUIG)
+for loop in spriet.data.loops:
+    p = spriet.data.vertices[loop.vertex_index].co
+    spriet.data.uv_layers.active.data[loop.index].uv = (p.x+p.z)/5, (p.x-p.z+p.y)/2
 
 # vlaggenstok en Nederlandse vlag op de achtersteven
 ZT_ACHTER = col_top(0.0)
@@ -1023,7 +985,7 @@ s0 = Vector((-11.51, 0, ZT_ACHTER - 0.35))
 s1 = s0 + Vector((-.29, 0, 2.08))
 mb.cyl(s0, s1, 0.045, 0.035, seg=8)
 mb.sphere(s1 + Vector((0, 0, 0.05)), 0.07, seg=8, rings=5, mi=1)
-mb.build('Vlaggenstok', ['Hout_Mast', 'Leeuw_Goud'], C_TUIG, uv=None)
+mb.build('Vlaggenstok', ['Hout_Mast', 'Leeuw_Goud'], C_TUIG)
 
 mb = MB()
 FW, FH, NXF, NZF = 1.16, .773, 12, 6
@@ -1186,7 +1148,7 @@ for k in range(8):
     mb.cyl(Vector((0.5, 0, hz)), Vector((0.5, 0, hz)) + d * (RW + 0.14), 0.022, seg=6, smooth=False)
 mb.sphere((0.5, 0, hz), 0.07, seg=8, rings=5)
 mb.xform(n0, Matrix.Translation((-8.1, .57, Z_ACHTER)) @ Matrix.Rotation(8 * D2R, 4, 'Z'))
-mb.build('Stuurrad', ['Hout_Mast'], C_UIT, uv=None)
+mb.build('Stuurrad', ['Hout_Balk'], C_UIT)
 
 # kaapstander in de kuil
 mb = MB()
@@ -1199,7 +1161,9 @@ for k in range(4):
     d = Vector((math.cos(a), math.sin(a), 0))
     c = Vector((cx, cy, Z_OPPER + 0.82))
     mb.cyl(c - d * 0.85, c + d * 0.85, 0.03, seg=6, smooth=False)
-mb.build('Kaapstander', ['Hout_Mast'], C_UIT, uv=None)
+mb.xform(0, Matrix.Translation((cx, cy, Z_OPPER)) @ Matrix.Diagonal((.647,.68,.89,1)) @
+         Matrix.Translation((-cx,-cy,-Z_OPPER)))
+mb.build('Kaapstander', ['Hout_Wand'], C_UIT)
 
 # twee kanonnen bij de poorten
 mb = MB()
@@ -1221,11 +1185,11 @@ mb.build('Kanonnen', ['Hout_Balk', 'IJzer'], C_UIT)
 # delen hun mesh, zowel in Blender als in de browser.
 
 
-mat('Verf_Omber', (.34, .18, .125), .49)
-mat('Verf_Kastanje', (.408, .236, .166), .49)
+mat('Verf_Omber', (.32, .178, .119), .49)
+mat('Verf_Kastanje', (.365, .207, .151), .49)
 mat('Verf_Bemanning', (.78, .59, .465), .52)
-mat('Linnen', (.976, .951, .877), .69)
-mat('Broek_Groen', (.128, .226, .176), .63)
+mat('Linnen', (.922, .879, .80), .69)
+mat('Broek_Groen', (.126, .209, .159), .63)
 mat('Haar', (.103, .066, .053), .62)
 mat('Schoenen', (.152, .09, .059), .59)
 
@@ -1259,8 +1223,8 @@ def pose_body(rig, kind):
     for k, s in (('l', 1), ('r', -1)):
         thigh = (.094*s, -.06*s, -1)
         shin = (.032*s, .093*s, -1)
-        arm = (.14*s, -.10, -1)
-        wrist = (-.03*s, -.33, -1)
+        arm = (.18*s, -.12*s, -1)
+        wrist = (-.08*s, -.26-.14*s, -1)
         if kind == 'wacht':
             arm, wrist = ((.24*s, -.54, -1), (-.46*s, -1, -.21)) if s == 1 else (arm, wrist)
         elif kind == 'rust':
@@ -1306,15 +1270,15 @@ def dressed_pose(body, rig, base, kind, female=False, crew=False):
                 material = 4
             elif z < .575 and x < .20:
                 material = 2
-            elif .55 < z < .853 and x < .25:
+            elif .55 < z < .856 and x < .27:
                 material = 1
-        elif x < .18 and (.439 < z < .588 or (female and .55 < z < .815)):
+        elif x < .18 and (.456 < z < .588 or (female and .635 < z < .803 and x < .132)):
             material = 1
         face.material_index = material
         face.use_smooth = True
         if material:
             for i in face.vertices:
-                amounts[i] = max(amounts[i], (.0, .018, .022, .007, .012)[material])
+                amounts[i] = max(amounts[i], (.0, .013, .020, .009, .012)[material])
     offsets = [v.normal * amounts[v.index] for v in me.vertices]
     for v, delta in zip(me.vertices, offsets):
         v.co += delta
@@ -1324,14 +1288,14 @@ def dressed_pose(body, rig, base, kind, female=False, crew=False):
         bm = bmesh.new()
         bm.from_mesh(me)
         prev = []
-        for j, (h, width, depth) in enumerate(((.586,.10,.079), (.568,.107,.081),
-                                              (.553,.106,.08), (.502,.12,.099), (.449,.129,.106))):
+        for j, (h, width, depth) in enumerate(((.586,.093,.069), (.568,.104,.077),
+                                              (.553,.102,.077), (.502,.111,.084), (.453,.114,.080))):
             row = []
             for i in range(24):
                 a = math.tau*i/24
                 fold = 1+.036*math.cos(7*a+j*.29)
                 z = h + .006*math.cos(a+.38)
-                y = .008+depth*math.sin(a)*fold
+                y = .006+depth*math.sin(a)*fold
                 if kind == 'zittend' and j >= 3:
                     y -= (j-2)*.036
                     z += (j-2)*max(0.,-math.sin(a))*.054
@@ -1410,30 +1374,40 @@ for u,y,z,a in ((214,.51,Z_ACHTER,77), (677,1.71,Z_ACHTER,65), (717,.28,Z_ACHTER
                 (924,.75,Z_OPPER,-34), (1242,1.61,Z_OPPER,-39),
                 (356,.58,Z_TUSSEN,38), (562,.28,Z_TUSSEN,57), (741,.44,Z_TUSSEN,22)):
     at_pixel('wacht' if u in (717,924,562,741) else 'matroos', u,y,z,a,.975 if z == Z_TUSSEN else 1.)
-for u,y,a,k in ((771,1.03,135,'staand'),(788,1.55,24,'staand'),(794,.46,61,'rust_V'),
-                (892,2.52,25,'staand_V'),(908,1.27,-8,'staand_V'),(917,2.54,-64,'rust_V'),
-                (952,2.39,-16,'staand'),(977,1.64,38,'staand_V'),(1039,2.36,195,'staand'),
-                (1040,1.27,-20,'rust_V'),(1075,2.41,8,'staand_V'),(1127,2.73,37,'staand'),
-                (1143,1.46,12,'staand_V'),(1195,.57,56,'staand'),(1266,1.11,14,'rust_V')):
-    at_pixel(k,u,y,Z_OPPER,a,.962)
+for u,y,a,k in ((768,1.03,135,'staand'),(793,1.65,80,'staand'),(794,.50,61,'rust_V'),
+                (884,2.52,65,'staand_V'),(905,1.48,-55,'staand_V'),(917,2.16,-64,'rust_V'),
+                (952,2.39,-16,'staand'),(977,1.64,38,'staand_V'),(1031,2.47,157,'staand'),
+                (1043,1.27,-20,'rust_V'),(1075,2.41,8,'staand_V'),(1126,2.64,37,'staand'),
+                (1134,1.46,31,'staand_V'),(1195,.47,68,'staand'),(1266,1.11,14,'rust_V')):
+    at_pixel(k,u,y,Z_OPPER,a,.92)
 for u,y,a,k in ((974,.43,35,'zittend'), (1121,.47,-46,'zittend'), (1287,.86,-22,'zittend_V')):
     at_pixel(k,u,y,Z_OPPER,a,.978)
 
 # Hoofden naar de open zijde, enkele dwarsliggende en omgekeerde poses.
 # De smalle uiteinden van het schip hebben losse korte planken.
-for j,(level,yp) in enumerate(((Z_LAAG1,1.31),(Z_LAAG2,2.41))):
+for j,(level,yp) in enumerate(((Z_LAAG1,1.22),(Z_LAAG2,2.51))):
     for i in range(44):
         x = -8.48+i*.358
         if min(half_w(x+dx,level) for dx in (-.15,.15)) < yp+.53:
             continue
-        if j == 0 and (-7.26 < x < -5.99 or -3.4 < x < -2.07 or .31 < x < 1.77 or 2.81 < x < 4.53):
+        if j == 0 and (-7.26 < x < -5.99 or -3.4 < x < -2.07 or -.53 < x < 1.77 or 2.81 < x < 4.53):
             continue
         k = 'liggend_V' if i%4 == 1 else ('gebogen' if i%3 == 0 else 'liggend')
         angle = 0 if i%7 in (3,6) else 180
         person(k,x,yp,level,angle+fig_rng.uniform(-4,4),.96)
-for x,y,a in ((-5.01,.36,78),(-3.01,.67,-86),(.08,1.35,87),(1.24,1.32,-87),
+for x,y,a in ((-5.10,.35,78),(-3.01,.89,-86),(.08,1.35,87),(1.24,1.32,-87),
               (3.42,.51,95),(4.52,.38,-84),(5.61,.42,92)):
     person('gebogen',x,y,Z_TUSSEN,a,.96)
+
+# Lage losse britsen in beide uiteinden van het tussendek.
+mb = MB()
+for xa, xb, xs in ((-10.28, -8.92, (-9.97, -9.60, -9.23)), (6.99, 8.04, (7.21, 7.59))):
+    mb.box(xa,xb,.01,.99,Z_LAAG2-.064,Z_LAAG2,0)
+    for x in xs:
+        for i,z in enumerate((Z_TUSSEN,Z_LAAG2)):
+            if half_w(x,z) > .915:
+                person('liggend' if i else 'gebogen',x,.51,z,180 if i else 0,.90)
+mb.build('Britsen_Uiteinden',['Hout_Dek_Tussendek'],C_INT)
 
 # ------------------------------------------------------------------ standaard (donker hout)
 mb = MB()
@@ -1479,7 +1453,7 @@ anker('Ruim', 'Dek_Ruim_Vloer', (4.54, 0.10, 1.17))
 anker('Schip', 'Boegspriet', (10.49, -.21, 5.82))
 
 # ------------------------------------------------------------------ licht, camera, render
-WORLD_LIGHT = 0.08
+WORLD_LIGHT = .052
 EXPOSURE = -0.75
 sc = bpy.context.scene
 for eng in ('BLENDER_EEVEE', 'BLENDER_EEVEE_NEXT'):
@@ -1540,11 +1514,11 @@ def area(name, loc, target, size, size_y, energy, color=(1, 1, 1)):
 
 # warm museumlicht: twee zachte lampen steil van boven, zodat elk dek schaduw werpt in de laag eronder
 # (tussendek en ruim worden achterin donker); een zwak, laag vullicht houdt de figuren leesbaar
-area('Licht_Hoofd', (-4, -7, 19), (-0.5, 1.5, 2.5), 5, 3, 11000, (1.0, 0.80, 0.56))
-area('Licht_Rechts', (7, -8, 17), (2, 1.5, 2.5), 4, 3, 5000, (1.0, 0.83, 0.62))
-area('Licht_Vul', (0, -22, 2.6), (0, 1.5, 3), 18, 4, 1000, (0.92, 0.94, 1.0))
+area('Licht_Hoofd', (-6, -6.5, 19), (-0.5, 1.5, 2.5), 5, 3, 8750, (1.0, .90, .77))
+area('Licht_Rechts', (7, -8, 17), (2, 1.5, 2.5), 4, 3, 3700, (1.0, .9, .8))
+area('Licht_Vul', (0, -22, 2.6), (0, 1.5, 3), 18, 4, 850, (0.92, 0.94, 1.0))
 # smalle, lage strook op tussendekhoogte: de lichte figuren op de platforms blijven leesbaar tegen het donkere hout
-area('Licht_Tussendek', (0, -6.5, 2.45), (0, 1.3, 2.35), 20, 0.65, 1150, (1.0, 0.89, 0.75))
+area('Licht_Tussendek', (0, -6.5, 2.45), (0, 1.3, 2.35), 18, 0.6, 780, (1.0, 0.89, 0.75))
 
 cam_d = bpy.data.cameras.new('Camera_Foto')
 cam = bpy.data.objects.new('Camera_Foto', cam_d)

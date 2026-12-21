@@ -10,4 +10,6 @@
 
 The project photograph `img/vigilantie.jpg` supplies the view and visible proportions. The builder uses the photograph locally for comparisons only. The generated assets contain no pixels from it. Rights to the photograph remain with its rights holder.
 
-The hull, fittings, carved lion, cargo, flag, display base and wood grain are built in `build_vigilantie.py`. No third-party clothing, skin maps or texture packs are bundled.
+The hull, fittings, carved lion, cargo, flag and display base are built in `build_vigilantie.py`.
+
+The shared wood material uses [Wood Table by Dimitrios Savva](https://polyhaven.com/a/wood_table), [CC0 via Poly Haven](https://polyhaven.com/license). The original 1K diffuse map is `wood_table_diff_1k.jpg`. The builder compresses the tonal range, recolours the grain and packs a single texture for reuse.
