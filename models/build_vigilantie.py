@@ -1401,16 +1401,17 @@ def at_pixel(kind, u, y, deck, angle, height=1.):
 for u,y,z,a in ((214,.51,Z_ACHTER,77), (677,1.71,Z_ACHTER,65), (717,.28,Z_ACHTER,27),
                 (1327,.96,Z_BAK,170), (1376,.42,Z_BAK,-30), (1526,.82,Z_BAK,148),
                 (924,.75,Z_OPPER,-34), (1242,1.61,Z_OPPER,-39),
-                (356,.58,Z_TUSSEN,38), (562,.28,Z_TUSSEN,57), (741,.44,Z_TUSSEN,22)):
+                (359,.35,Z_TUSSEN,38), (562,.28,Z_TUSSEN,57), (741,.44,Z_TUSSEN,22)):
     at_pixel('wacht' if u in (717,924,562,741) else 'matroos', u,y,z,a,.975 if z == Z_TUSSEN else 1.)
-for u,y,a,k in ((765,1.03,135,'staand'),(793,1.65,80,'staand'),(794,.59,61,'rust_V'),
-                (884,2.52,65,'staand_V'),(905,1.48,-55,'staand_V'),(917,2.16,-64,'rust_V'),
-                (952,2.39,-16,'staand'),(977,1.64,38,'staand_V'),(1031,2.47,157,'staand'),
+for u,y,a,k in ((784,1.16,135,'staand'),(793,1.65,80,'staand'),(794,.59,61,'rust_V'),
+                (884,2.52,65,'staand_V'),(921,1.45,-55,'staand_V'),(917,2.16,-64,'rust_V'),
+                (952,2.39,-16,'staand'),(977,1.64,38,'staand_V'),(1040,2.4,157,'staand'),
                 (1043,1.27,-20,'rust_V'),(1075,2.41,8,'staand_V'),(1126,2.64,37,'staand'),
-                (1134,1.46,31,'staand_V'),(1195,.47,68,'staand'),(1266,1.11,14,'rust_V')):
+                (1134,1.46,31,'staand_V'),(1209,.38,68,'staand'),(1266,1.11,14,'rust_V')):
     at_pixel(k,u,y,Z_OPPER,a,.92)
-for u,y,a,k in ((974,.43,35,'zittend'), (1121,.49,-46,'zittend'), (1287,.86,-22,'zittend_V')):
-    at_pixel(k,u,y,Z_OPPER,a,.978)
+# Op de rand van de luikroosters, met de handen tussen de knieën.
+for x,y,a,k in ((-.245,.49,35,'zittend'), (1.34,.44,-46,'zittend'), (3.90,.47,-22,'zittend_V')):
+    person(k,x,y,Z_OPPER+.04,a,.978)
 
 # Hoofden naar de open zijde, enkele dwarsliggende en omgekeerde poses.
 # De smalle uiteinden van het schip hebben losse korte planken.
@@ -1424,9 +1425,9 @@ for j,(level,yp) in enumerate(((Z_LAAG1,1.16),(Z_LAAG2,2.47))):
         k = 'liggend_V' if i%4 == 1 else ('gebogen' if i%3 == 0 else 'liggend')
         angle = 0 if i%7 in (3,6) else 180
         person(k,x,yp,level,angle+fig_rng.uniform(-4,4),.96)
-for x,y,a in ((-5.10,.35,80),(-3.01,.89,-86),(.08,1.35,87),(1.24,1.32,-87),
+for x,y,a in ((-5.10,.35,80),(-2.72,1.08,-86),(.08,1.35,87),(1.24,1.32,-87),
               (3.42,.51,95),(4.52,.38,-84),(5.61,.42,92)):
-    person('gebogen',x,y,Z_TUSSEN,a,.96)
+    person('gebogen',x,y,Z_LAAG1 if y > Y_LAAG1 else Z_TUSSEN,a,.96)
 
 # Lage losse britsen in beide uiteinden van het tussendek.
 mb = MB()
@@ -1472,11 +1473,11 @@ def anker(naam, onderdeel, positie):
 punten = sub('Informatiepunten')
 anker('Vlag', 'Vlag_Nederland', (s1.x - FW / 2, -0.10, ztop_flag - FH / 2))
 anker('Kajuit', 'Kajuit_en_Schotten', (-7.56, .32, 3.72))
-anker('Bovendek', 'Dek_Achterdek', (-3.74, .72, 5.16))
+anker('Bovendek', 'Dek_Achterdek', (-3.49, .24, 4.93))
 anker('Reis', 'Mast_Grootmast', (-2.42, -.22, 5.86))
 anker('AanDek', 'Dek_Opperdek', (1.34, .25, 3.68))
-anker('Verzet', 'Tussendek_Platform_Boven', (5.15, .55, Z_LAAG2 - .035))
-anker('Tussendek', 'Dek_Tussendek', (-7.47, .44, Z_LAAG2 - .04))
+anker('Verzet', 'Tussendek_Platform_Boven', (5.15, .55, Z_LAAG2 - .135))
+anker('Tussendek', 'Dek_Tussendek', (-7.47, .44, Z_LAAG2 - .135))
 anker('Scheiding', 'Tussendek_Tralies', ((TX0 + TX1) / 2, TY - .09, 2.33))
 anker('Ruim', 'Dek_Ruim_Vloer', (4.54, 0.10, 1.17))
 anker('Schip', 'Boegspriet', (10.49, -.21, 5.82))
@@ -1561,6 +1562,16 @@ cam_d.lens = 36 * DIST / W_
 cam_d.shift_y = (CZ - EYE_Z) / W_
 cam_d.clip_end = 200
 sc.camera = cam
+sc.render.filepath = '//vigilantie-preview.png'
+# Laat de werkversie op de hele snede openen.
+if bpy.context.screen:
+    for area in bpy.context.screen.areas:
+        if area.type == 'VIEW_3D':
+            space = area.spaces.active
+            space.overlay.show_overlays = False
+            space.shading.color_type = 'MATERIAL'
+            space.region_3d.view_perspective = 'CAMERA'
+            space.region_3d.view_camera_zoom = 8.0
 
 nf = sum(len(o.data.polygons) for o in bpy.data.objects if o.type == 'MESH')
 print('objecten:', len(bpy.data.objects), 'vlakken (zonder modifiers):', nf, 'vaten:', n_vat[0], 'figuren:', cnt)
@@ -1686,12 +1697,12 @@ def compare_with_photo(out_path, photo_path=None, samples=24, w=1400):
     h = int(round(w * 667 / 2000))
     tmp = os.path.join(bpy.app.tempdir, 'vergelijk_render.png')
     sc = bpy.context.scene
-    original = sc.render.resolution_y
+    original = sc.render.resolution_y, sc.eevee.taa_render_samples
     try:
         sc.render.resolution_y = round(sc.render.resolution_x * 667 / 2000)
         render_preview(tmp, samples)
     finally:
-        sc.render.resolution_y = original
+        sc.render.resolution_y, sc.eevee.taa_render_samples = original
     photo = _load_pixels(photo_path, w, h)
     render = _load_pixels(tmp, w, h)
     out = np.concatenate([.5 * photo + .5 * render, render, photo], axis=0)
