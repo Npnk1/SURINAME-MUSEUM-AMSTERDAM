@@ -2,7 +2,7 @@
 # Doorsnede naar de foto, met relatieve modelmaten. De open zijde ligt op y=0.
 # Assen: X = lengte (achtersteven -X, boeg +X), Y = breedte (snede op y=0, romp naar +Y), Z = hoogte (kiel z=0).
 #
-# Gebruik: open Blender (5.x), ga naar Scripting en voer dit bestand uit, of in de Python-console:
+# Gebruik: activeer MPFB 2.0.18 in Blender (5.3), ga naar Scripting en voer dit bestand uit, of in de Python-console:
 #   exec(open(r'<pad>/models/build_vigilantie.py', encoding='utf-8').read(),
 #        {'__name__': '__main__', '__file__': r'<pad>/models/build_vigilantie.py', 'DO_EXPORT': True})
 # Het script maakt de scène eerst leeg en bouwt alles opnieuw op (romp, interieur, lading, figuren, licht, camera).
@@ -10,6 +10,7 @@
 # occlusion in vertexkleuren (alleen voor de browser) en schrijft vigilantie.glb, allemaal naast dit bestand.
 # compare_with_photo(pad) zet een render onder de museumfoto (img/vigilantie.jpg) voor de vergelijkingsrondes.
 import bpy, bmesh, math, random, os
+from bl_ext.blender_org.mpfb.services.humanservice import HumanService, TargetService
 import numpy as np
 from mathutils import Vector, Matrix
 
@@ -189,7 +190,6 @@ mat('Hout_Deur', (0.56, 0.36, 0.18))
 mat('Donker', (0.07, 0.05, 0.04), 0.8)
 mat('IJzer', (0.10, 0.10, 0.10), 0.5, 0.6)
 mat('Zak_Wit', (0.92, 0.90, 0.85), 0.9)
-mat('Figuur_Hout', (0.86, 0.75, 0.58), 0.7)
 mat('Leeuw_Rood', (0.46, 0.095, 0.109), 0.38)
 mat('Leeuw_Goud', (0.88, 0.68, 0.32), 0.31, 0.48)
 mat('Vlag_Rood', (0.682, 0.110, 0.157), 0.8)
@@ -1216,139 +1216,224 @@ mb.build('Kanonnen', ['Hout_Balk', 'IJzer'], C_UIT)
 
 
 # ------------------------------------------------------------------ figuren
-# Iedereen in dezelfde stijl: licht, gesneden hout, zonder gezicht of kleding.
-# Het verschil tussen bemanning en tot slaaf gemaakte mensen zit alleen in houding en plaats.
-def fig_mesh(kind):
-    mb = MB()
-
-    def torso_head(head_fwd=0.0, head_drop=0.0):
-        # Zacht afgeronde heupen en schouders, zoals bij de liggende figuren.
-        mb.loft([((0, 0, z), (0, 0, 1), d, b) for z, d, b in (
-            (0.735, 0.083, 0.129), (0.815, 0.112, 0.163), (0.99, 0.086, 0.132),
-            (1.19, 0.116, 0.175), (1.29, 0.105, 0.19), (1.345, 0.078, 0.147),
-            (1.38, 0.053, 0.067))], seg=12)
-        mb.cyl((0, 0, 1.36), (0, -head_fwd * 0.5, 1.43 - head_drop * 0.5), 0.05, seg=8)
-        mb.sphere((0, -head_fwd, 1.50 - head_drop), 0.105, seg=10, rings=7, scale=(0.9, 0.95, 1.12))
-
-    def been(sx, spreiding):
-        mb.loft([((sx * x, y, z), (0, 0, 1), d, b) for x, y, z, d, b in (
-            (spreiding, 0, 0.045, 0.048, 0.044), (spreiding, 0.005, 0.13, 0.037, 0.037),
-            (0.095, 0.017, 0.30, 0.062, 0.057), (0.092, -0.015, 0.46, 0.057, 0.051),
-            (0.084, 0, 0.72, 0.094, 0.074), (0.080, 0, 0.81, 0.089, 0.070))], seg=8)
-        mb.sphere((sx * spreiding, -0.05, 0.049), 0.05, seg=8, rings=5, scale=(1.03, 2.12, 0.97))
-
-    if kind == 'staand':            # staat stil, armen langs het lichaam, hoofd licht gebogen
-        for sx in (-1, 1):
-            been(sx, 0.085)
-            mb.loft([((sx * x, y, z), (0, 0, 1), r, r) for x, y, z, r in (
-                (0.23, -0.02, 0.80, 0.034), (0.22, 0.015, 1.0, 0.047),
-                (0.2, 0, 1.25, 0.057), (0.183, 0, 1.30, 0.043))], seg=8)
-            mb.sphere((sx * 0.23, -0.02, 0.77), 0.045, seg=6, rings=4)
-        torso_head(0.05, 0.03)
-    elif kind in ('liggend', 'liggend_gebogen'):
-        # Zijligging, X van kruin naar hiel, Z = 0 op de plank. Het silhouet
-        # blijft in de doorsnede leesbaar door de hals en de ruimte tussen de benen.
-        gebogen = kind == 'liggend_gebogen'
-
-        def vorm(ringen):
-            mb.loft([((x, y, z), (1, 0, 0), b, h) for x, y, z, b, h in ringen], seg=8)
-
-        # Ovaal hoofd, kaak en nek, daarna de schouderlijn, taille en heup.
-        vorm([(0.015, 0, 0.119, 0.050, 0.054), (0.057, 0, 0.12, 0.092, 0.101),
-              (0.120, -0.006, 0.118, 0.108, 0.118), (0.185, -0.020, 0.114, 0.098, 0.100),
-              (0.238, -0.049, 0.120, 0.057, 0.060)])
-        vorm([(0.165, 0, 0.124, 0.060, 0.054), (0.270, 0, 0.149, 0.057, 0.058),
-              (0.325, 0, 0.180, 0.104, 0.150), (0.396, 0, 0.185, 0.126, 0.185),
-              (0.500, 0, 0.163, 0.123, 0.156), (0.675, 0, 0.134, 0.097, 0.112),
-              (0.798, 0, 0.135, 0.116, 0.135), (0.866, 0, 0.138, 0.109, 0.132),
-              (0.921, 0, 0.140, 0.084, 0.099)])
-        # Onderste arm op de plank. De andere arm rust gebogen voor de romp.
-        vorm([(0.355, -0.046, 0.080, 0.059, 0.070), (0.442, -0.106, 0.063, 0.061, 0.063),
-              (0.641, -0.126, 0.049, 0.046, 0.049), (0.824, -0.118, 0.041, 0.038, 0.036),
-              (0.921, -0.116, 0.034, 0.043, 0.030)])
-        elleboog = 0.215 if gebogen else 0.249
-        vorm([(0.336, -0.037, 0.297, 0.047, 0.051), (0.391, -0.060, 0.304, 0.070, 0.071),
-              (0.535, -0.090, 0.264, 0.057, 0.055), (0.628, -0.122, elleboog, 0.051, 0.050),
-              (0.718, -0.155, 0.175, 0.046, 0.043), (0.826, -0.157, 0.123, 0.033, 0.034),
-              (0.890, -0.145, 0.107, 0.046, 0.039), (0.949, -0.126, 0.102, 0.028, 0.022)])
-        # Eén gestrekt been en één opgetrokken knie, smallere enkels en losse voeten.
-        for boven in (False, True):
-            knie = (0.319 if gebogen else 0.253) if boven else 0.076
-            enkel = 0.172 if boven else 0.046
-            y = -0.082 if boven else 0.039
-            eind = (1.502 if gebogen else 1.581) if boven else 1.663
-            vorm([(0.807, 0.0, 0.192 if boven else 0.084, 0.090, 0.077),
-                  (0.943, y * 0.55, 0.212 if boven else 0.083, 0.097, 0.083),
-                  (1.166, y, knie, 0.067, 0.068), (1.228, y, knie, 0.061, 0.062),
-                  (1.343, y, knie * 0.63 + enkel * 0.37, 0.064, 0.064),
-                  (eind - 0.059, y, enkel, 0.037, 0.036), (eind, y, enkel, 0.041, 0.040)])
-            mb.loft([((eind - 0.015, y + 0.026, enkel), (0.36, -1, 0), 0.042, 0.045),
-                     ((eind + 0.017, y - 0.039, enkel), (0.36, -1, 0), 0.044, 0.039),
-                     ((eind + 0.067, y - 0.123, enkel), (0.36, -1, 0), 0.029, 0.042)], seg=8)
-        if gebogen:  # Spiegel de houding met het gezicht naar de open zijde.
-            mb.xform(0, Matrix.Translation((1.75, 0, 0)) @ Matrix.Diagonal((-1, 1, 1, 1)))
-    elif kind == 'bemanning':       # rechtop, benen iets uit elkaar, handen op de rug
-        for sx in (-1, 1):
-            been(sx, 0.13)
-            mb.cyl((sx * 0.21, 0, 1.30), (sx * 0.2, 0.13, 1.03), 0.052, 0.046, seg=8)
-            mb.cyl((sx * 0.2, 0.13, 1.03), (sx * 0.07, 0.17, 0.92), 0.046, 0.04, seg=8)
-        torso_head(-0.02, -0.01)
-    elif kind == 'zittend':         # zit op het dek, armen om de knieën, hoofd gebogen
-        mb.cyl((0, 0.05, 0.10), (0, 0.0, 0.66), 0.16, 0.185, seg=12, squash=(1, 0.62, 1))
-        mb.sphere((0, 0, 0.66), 0.185, seg=12, rings=4, scale=(1, 0.62, 0.35))
-        mb.cyl((0, 0, 0.68), (0, -0.03, 0.76), 0.05, seg=8)
-        mb.sphere((0, -0.08, 0.81), 0.105, seg=10, rings=7, scale=(0.9, 0.95, 1.12))
-        for sx in (-1, 1):
-            mb.cyl((sx * 0.09, -0.02, 0.12), (sx * 0.10, -0.42, 0.42), 0.075, 0.06, seg=8)
-            mb.cyl((sx * 0.10, -0.42, 0.42), (sx * 0.10, -0.55, 0.04), 0.058, 0.05, seg=8)
-            mb.cyl((sx * 0.20, -0.02, 0.62), (sx * 0.13, -0.36, 0.45), 0.05, 0.042, seg=8)
-    ob = mb.build('tmp', ['Figuur_Hout'], C_FIG, uv=None)
-    me = ob.data
-    me.name = 'Figuur_' + kind
-    bpy.data.objects.remove(ob, do_unlink=True)
-    return me
+# MPFB 2.0.18, MakeHuman hm08 en game_engine-gewichten (CC0, zie CREDITS.md).
+# We bewaren uitsluitend de geklede, vereenvoudigde poses. Alle herhalingen
+# delen hun mesh, zowel in Blender als in de browser.
 
 
-ME_STAAND = fig_mesh('staand')
-ME_LIGGEND = fig_mesh('liggend')
-ME_GEBOGEN = fig_mesh('liggend_gebogen')
-ME_BEMANNING = fig_mesh('bemanning')
-ME_ZIT = fig_mesh('zittend')
-cnt = {'s': 0, 'b': 0}
-FIG_SCALE = .58
+mat('Verf_Omber', (.34, .18, .125), .49)
+mat('Verf_Kastanje', (.408, .236, .166), .49)
+mat('Verf_Bemanning', (.78, .59, .465), .52)
+mat('Linnen', (.976, .951, .877), .69)
+mat('Broek_Groen', (.128, .226, .176), .63)
+mat('Haar', (.103, .066, .053), .62)
+mat('Schoenen', (.152, .09, .059), .59)
 
 
-def person(me, crew, loc, rot=(0, 0, 0)):
-    key = 'b' if crew else 's'
-    cnt[key] += 1
-    name = ('Bemanning_%02d' if crew else 'Slaafgemaakte_%03d') % cnt[key]
-    return put(me, name, loc, rot, (FIG_SCALE,) * 3, coll=C_FIG)
+def adult(female):
+    d = TargetService.get_default_macro_info_dict()
+    d.update(age=.49, gender=0. if female else 1., weight=.51, muscle=.46)
+    body = HumanService.create_human(macro_detail_dict=d, mask_helpers=True, scale=.1)
+    rig = HumanService.add_builtin_rig(body, 'game_engine')
+    bpy.context.view_layer.update()
+    return body, rig
 
 
-# kuil (opperdek midscheeps): tot slaaf gemaakte mensen, staand en zittend, dicht op elkaar
-for (X, y, rz) in ((-2.0, 1.25, 10), (-1.0, 2.0, -10), (-0.6, 2.9, 25), (-0.05, 1.75, 0), (0.6, 2.6, -15),
-                   (1.2, 1.95, 10), (1.8, 2.9, -5), (2.6, 2.2, 20), (3.25, 2.4, -10)):
-    person(ME_STAAND, False, (X, y, Z_OPPER), (0, 0, rz))
-for (X, y, rz) in ((-1.0, 0.75, 5), (2.07, 0.49, -10), (4.4, 1.4, 10), (5.4, 2.0, -15)):
-    person(ME_ZIT, False, (X, y, Z_OPPER), (0, 0, rz))
-# bemanning: rechtop op het achterdek, de bak en bij de mast
-for (X, y, z, rz) in ((-0.2, 0.6, Z_OPPER, -5), (3.5, 1.9, Z_OPPER, 0),
-                      (-9.3, 1.4, Z_ACHTER, 10), (-3.35, 2.2, Z_ACHTER, -5), (-2.85, 1.0, Z_ACHTER, 15),
-                      (5.1, 2.0, Z_BAK, 0), (5.65, 1.3, Z_BAK, -10), (7.7, 1.5, Z_BAK, 5)):
-    person(ME_BEMANNING, True, (X, y, z), (0, 0, rz))
+def point_bone(rig, name, vec):
+    bone = rig.pose.bones[name]
+    m = bone.matrix.copy()
+    q = (bone.tail-bone.head).rotation_difference(Vector(vec).normalized())
+    bone.matrix = Matrix.Translation(m.translation) @ q.to_matrix().to_4x4() @ m.to_3x3().to_4x4()
+    bpy.context.view_layer.update()
 
-# Op beide platforms liggen de voorste rijen in de lengterichting van het schip.
-# De houdingen zijn zo verdeeld dat de masten en stijlen zo min mogelijk hoofden afdekken.
-# Dichter bij de scheepswand verspringen de rijen en volgen ze de ronding van de romp.
-for laag, zs in enumerate((Z_LAAG1, Z_LAAG2)):
-    for rij, yp in enumerate((1.32, 1.91, 2.43)):
-        for vak, gespiegeld in enumerate((False, True, False, True, False, True, True, False, False)):
-            xp = -7.86 + 1.79 * vak + (0.055 if laag else 0) - 0.06 * rij
-            breedte = min(half_w(xp, zs), half_w(xp + 1.75 * FIG_SCALE, zs))
-            if breedte < yp + 0.22:
-                continue
-            me = ME_GEBOGEN if gespiegeld else ME_LIGGEND
-            person(me, False, (xp, yp, zs))
+
+def pose_body(rig, kind):
+    for bone in rig.pose.bones:
+        bone.matrix_basis.identity()
+    bpy.context.view_layer.update()
+    if kind == 'zittend':
+        point_bone(rig, 'spine_02', (0, -.195, 1))
+        point_bone(rig, 'neck_01', (0, -.46, 1))
+    if kind in ('wacht', 'gebogen', 'rust'):
+        point_bone(rig, 'head', (.12, -.23, 1))
+    for k, s in (('l', 1), ('r', -1)):
+        thigh = (.094*s, -.06*s, -1)
+        shin = (.032*s, .093*s, -1)
+        arm = (.14*s, -.10, -1)
+        wrist = (-.03*s, -.33, -1)
+        if kind == 'wacht':
+            arm, wrist = ((.24*s, -.54, -1), (-.46*s, -1, -.21)) if s == 1 else (arm, wrist)
+        elif kind == 'rust':
+            arm, wrist = (.24*s, .04, -1), (-.58*s, -.7, -.87)
+        elif kind == 'zittend':
+            thigh, shin = (.49*s, -1, .61), (-.32*s, -.94, -.69)
+            arm, wrist = (.16*s, -.63, -1), (-.54*s, -1, -.21)
+        elif kind in ('liggend', 'gebogen'):
+            thigh, shin = (.024*s, -.03, -1), (.01*s, .04, -1)
+            arm, wrist = (.065*s, -.08, -1), (-.046*s, -.12, -1)
+            if kind == 'gebogen' and s > 0:
+                thigh, shin = (.09, -.38, -1), (-.04, .36, -1)
+                arm, wrist = (.21, -.19, -1), (-.94, -.64, -.4)
+        for part, direction in (('thigh', thigh), ('calf', shin), ('foot', (.13*s, -1, -.47)),
+                                ('upperarm', arm), ('lowerarm', wrist), ('hand', wrist)):
+            point_bone(rig, part+'_'+k, direction)
+
+
+def evaluated_mesh(ob):
+    return bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+
+
+def dressed_pose(body, rig, base, kind, female=False, crew=False):
+    pose_body(rig, kind)
+    me = evaluated_mesh(body)
+    assert len(me.vertices) == len(base.vertices) == 13380, 'MPFB hm08 met verborgen hulpgeometrie vereist'
+    me.materials.clear()
+    skin = 'Verf_Bemanning' if crew else ('Verf_Kastanje' if female else 'Verf_Omber')
+    for material in [skin, 'Linnen', 'Broek_Groen', 'Haar', 'Schoenen']:
+        me.materials.append(M[material])
+    height = max(v.co.z for v in base.vertices)
+    # Verf het linnen en de broek in de rusthouding. Het reliëf volgt daarna
+    # de geposeerde normaal, ook bij gebogen knieën, schouders en ellebogen.
+    amounts = [0.] * len(me.vertices)
+    for face, orig in zip(me.polygons, base.polygons):
+        x, y, z = orig.center/height
+        x = abs(x)
+        material = 0
+        if z > .952 - max(-.025, min(.038, (y+.023)*.98)):
+            material = 3
+        elif crew:
+            if z < .057:
+                material = 4
+            elif z < .575 and x < .20:
+                material = 2
+            elif .55 < z < .853 and x < .25:
+                material = 1
+        elif x < .18 and (.439 < z < .588 or (female and .55 < z < .815)):
+            material = 1
+        face.material_index = material
+        face.use_smooth = True
+        if material:
+            for i in face.vertices:
+                amounts[i] = max(amounts[i], (.0, .018, .022, .007, .012)[material])
+    offsets = [v.normal * amounts[v.index] for v in me.vertices]
+    for v, delta in zip(me.vertices, offsets):
+        v.co += delta
+    # Omgeslagen zoom over het bekken. De voorste panden vallen schuin
+    # over elkaar. Bij de zittende houding ligt de zoom op de bovenbenen.
+    if not crew:
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        prev = []
+        for j, (h, width, depth) in enumerate(((.586,.10,.079), (.568,.107,.081),
+                                              (.553,.106,.08), (.502,.12,.099), (.449,.129,.106))):
+            row = []
+            for i in range(24):
+                a = math.tau*i/24
+                fold = 1+.036*math.cos(7*a+j*.29)
+                z = h + .006*math.cos(a+.38)
+                y = .008+depth*math.sin(a)*fold
+                if kind == 'zittend' and j >= 3:
+                    y -= (j-2)*.036
+                    z += (j-2)*max(0.,-math.sin(a))*.054
+                row.append(bm.verts.new((width*math.cos(a)*fold*height,y*height,z*height)))
+            if prev:
+                for i in range(24):
+                    f = bm.faces.new([prev[i-1],row[i-1],row[i],prev[i]])
+                    f.material_index = 1
+                    f.smooth = True
+            prev = row
+        bm.to_mesh(me)
+        bm.free()
+    me.update()
+    tmp = bpy.data.objects.new('Vormstudie', me)
+    C_FIG.objects.link(tmp)
+    mod = tmp.modifiers.new('Vereenvoudiging', 'DECIMATE')
+    reclining = kind in ('liggend', 'gebogen')
+    mod.ratio = .086 if reclining else .128
+    mod.use_collapse_triangulate = True
+    bpy.context.view_layer.update()
+    result = evaluated_mesh(tmp)
+    bpy.data.objects.remove(tmp, do_unlink=True)
+    bpy.data.meshes.remove(me)
+    result.name = ('Bemanning_' if crew else 'Persoon_') + kind + ('_V' if female else '')
+    if reclining:
+        result.transform(Matrix.Rotation(-math.pi/2,4,'X'))
+    result.transform(Matrix.Scale(1/height, 4))
+    bottom = min(v.co.z for v in result.vertices)
+    centre = (max(v.co.y for v in result.vertices)+min(v.co.y for v in result.vertices))/2
+    result.transform(Matrix.Translation((0, -centre if reclining else 0, -bottom)))
+    result.update()
+    triangles = sum(len(p.vertices)-2 for p in result.polygons)
+    print(result.name, triangles, 'driehoeken')
+    assert 2000 <= triangles <= 4000
+    return result
+
+
+def make_poses():
+    poses = {}
+    for female, kinds in ((False, ('staand','zittend','liggend','gebogen','matroos','wacht')),
+                          (True, ('staand','rust','zittend','liggend'))):
+        body, rig = adult(female)
+        base = evaluated_mesh(body)
+        for kind in kinds:
+            me = dressed_pose(body,rig,base,kind,female,kind in ('matroos','wacht'))
+            poses[kind+('_V' if female else '')] = me
+        bpy.data.meshes.remove(base)
+        mesh, arm = body.data, rig.data
+        bpy.data.objects.remove(body, do_unlink=True)
+        bpy.data.objects.remove(rig, do_unlink=True)
+        bpy.data.meshes.remove(mesh)
+        bpy.data.armatures.remove(arm)
+    return poses
+
+
+poses = make_poses()
+cnt = {'bemanning': 0, 'opperdek': 0, 'tussendek': 0}
+fig_rng = random.Random(1778)
+
+
+def person(kind, x, y, deck, angle, scale=1):
+    crew = kind in ('matroos','wacht')
+    group = 'bemanning' if crew else ('opperdek' if deck >= Z_OPPER else 'tussendek')
+    cnt[group] += 1
+    h = scale*fig_rng.uniform(.969,1.025)
+    put(poses[kind], '%s_%02d_%s' % (group.capitalize(),cnt[group],kind),
+        (x,y,deck), (0,0,angle), (h,h,h), C_FIG)
+
+
+def at_pixel(kind, u, y, deck, angle, height=1.):
+    person(kind, (u-1000)/75*(1+y/27), y, deck, angle, height)
+
+
+for u,y,z,a in ((214,.51,Z_ACHTER,77), (677,1.71,Z_ACHTER,65), (717,.28,Z_ACHTER,27),
+                (1327,.96,Z_BAK,170), (1376,.42,Z_BAK,-30), (1526,.82,Z_BAK,148),
+                (924,.75,Z_OPPER,-34), (1242,1.61,Z_OPPER,-39),
+                (356,.58,Z_TUSSEN,38), (562,.28,Z_TUSSEN,57), (741,.44,Z_TUSSEN,22)):
+    at_pixel('wacht' if u in (717,924,562,741) else 'matroos', u,y,z,a,.975 if z == Z_TUSSEN else 1.)
+for u,y,a,k in ((771,1.03,135,'staand'),(788,1.55,24,'staand'),(794,.46,61,'rust_V'),
+                (892,2.52,25,'staand_V'),(908,1.27,-8,'staand_V'),(917,2.54,-64,'rust_V'),
+                (952,2.39,-16,'staand'),(977,1.64,38,'staand_V'),(1039,2.36,195,'staand'),
+                (1040,1.27,-20,'rust_V'),(1075,2.41,8,'staand_V'),(1127,2.73,37,'staand'),
+                (1143,1.46,12,'staand_V'),(1195,.57,56,'staand'),(1266,1.11,14,'rust_V')):
+    at_pixel(k,u,y,Z_OPPER,a,.962)
+for u,y,a,k in ((974,.43,35,'zittend'), (1121,.47,-46,'zittend'), (1287,.86,-22,'zittend_V')):
+    at_pixel(k,u,y,Z_OPPER,a,.978)
+
+# Hoofden naar de open zijde, enkele dwarsliggende en omgekeerde poses.
+# De smalle uiteinden van het schip hebben losse korte planken.
+for j,(level,yp) in enumerate(((Z_LAAG1,1.31),(Z_LAAG2,2.41))):
+    for i in range(44):
+        x = -8.48+i*.358
+        if min(half_w(x+dx,level) for dx in (-.15,.15)) < yp+.53:
+            continue
+        if j == 0 and (-7.26 < x < -5.99 or -3.4 < x < -2.07 or .31 < x < 1.77 or 2.81 < x < 4.53):
+            continue
+        k = 'liggend_V' if i%4 == 1 else ('gebogen' if i%3 == 0 else 'liggend')
+        angle = 0 if i%7 in (3,6) else 180
+        person(k,x,yp,level,angle+fig_rng.uniform(-4,4),.96)
+for x,y,a in ((-5.01,.36,78),(-3.01,.67,-86),(.08,1.35,87),(1.24,1.32,-87),
+              (3.42,.51,95),(4.52,.38,-84),(5.61,.42,92)):
+    person('gebogen',x,y,Z_TUSSEN,a,.96)
 
 # ------------------------------------------------------------------ standaard (donker hout)
 mb = MB()
