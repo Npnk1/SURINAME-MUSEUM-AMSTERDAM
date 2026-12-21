@@ -6,7 +6,7 @@
 #   exec(open(r'<pad>/models/build_vigilantie.py', encoding='utf-8').read(),
 #        {'__name__': '__main__', '__file__': r'<pad>/models/build_vigilantie.py', 'DO_EXPORT': True})
 # Het script maakt de scène eerst leeg en bouwt alles opnieuw op (romp, interieur, lading, figuren, licht, camera).
-# Met DO_EXPORT = True slaat het daarna vigilantie.blend op, rendert vigilantie-preview.png, bakt ambient
+# Met DO_EXPORT = True slaat het daarna vigilantie-wip.blend op, rendert vigilantie-preview.png, bakt ambient
 # occlusion in vertexkleuren (alleen voor de browser) en schrijft vigilantie.glb, allemaal naast dit bestand.
 # compare_with_photo(pad) zet een render onder de museumfoto (img/vigilantie.jpg) voor de vergelijkingsrondes.
 import bpy, bmesh, math, random, os
@@ -190,8 +190,8 @@ mat('Donker', (0.07, 0.05, 0.04), 0.8)
 mat('IJzer', (0.10, 0.10, 0.10), 0.5, 0.6)
 mat('Zak_Wit', (0.92, 0.90, 0.85), 0.9)
 mat('Figuur_Hout', (0.86, 0.75, 0.58), 0.7)
-mat('Leeuw_Rood', (0.56, 0.13, 0.08), 0.5)
-mat('Leeuw_Goud', (0.80, 0.60, 0.26), 0.45, 0.35)
+mat('Leeuw_Rood', (0.46, 0.095, 0.109), 0.38)
+mat('Leeuw_Goud', (0.88, 0.68, 0.32), 0.31, 0.48)
 mat('Vlag_Rood', (0.682, 0.110, 0.157), 0.8)
 mat('Vlag_Wit', (0.95, 0.95, 0.95), 0.8)
 mat('Vlag_Blauw', (0.129, 0.275, 0.545), 0.8)
@@ -822,54 +822,6 @@ mb.build('Geschutpoorten', ['Donker'], C_ROMP, uv=None)
 
 
 # ------------------------------------------------------------------ lading in het ruim
-def barrel_mesh(name):
-    seg = 14
-    L, rm, re = 0.95, 0.30, 0.25
-    ts = [0.0, 0.07, 0.12, 0.3, 0.5, 0.7, 0.88, 0.93, 1.0]
-    verts, uvs = [], []
-    for t in ts:
-        r = re + (rm - re) * math.sin(math.pi * t)
-        x = -L / 2 + L * t
-        for k in range(seg + 1):
-            a = 2 * math.pi * k / seg
-            verts.append((x, r * math.cos(a), r * math.sin(a)))
-            uvs.append((x / 4.0 + 0.3, a * rm / 2.0))
-    row = seg + 1
-    faces, mis = [], []
-    for i in range(len(ts) - 1):
-        for k in range(seg):
-            faces.append((i * row + k, (i + 1) * row + k, (i + 1) * row + k + 1, i * row + k + 1))
-            mis.append(1 if i in (1, 6) else 0)
-    sm = [True] * len(faces)
-    last = (len(ts) - 1) * row
-    faces.append(tuple(range(seg)))
-    faces.append(tuple(range(last, last + seg)))
-    mis += [1, 1]
-    sm += [False, False]
-    mb = MB()
-    mb.add(verts, faces, mis, sm, uvs=uvs)
-    ob = mb.build(name, ['Hout_Vat', 'Hout_Vat_Band'], C_LAD, uv='vertex')
-    me = ob.data
-    bpy.data.objects.remove(ob, do_unlink=True)
-    return me
-
-
-def sack_mesh(name):
-    mb = MB()
-    mb.sphere((0, 0, 0), 0.18, seg=10, rings=6, scale=(2.0, 1.0, 0.85))
-    mb.cyl((-0.25, 0, 0), (0.25, 0, 0), 0.155, seg=10, caps=False, squash=(1, 1, 0.85))
-    ob = mb.build(name, ['Zak_Wit'], C_LAD, uv=None)
-    me = ob.data
-    bpy.data.objects.remove(ob, do_unlink=True)
-    return me
-
-
-ME_VAT = barrel_mesh('Vat')
-ME_ZAK = sack_mesh('Zak_Rol')
-n_vat = [0]
-n_zak = [0]
-
-
 def put(me, name, loc, rot=(0, 0, 0), scale=(1, 1, 1), coll=C_LAD):
     ob = bpy.data.objects.new(name, me)
     coll.objects.link(ob)
@@ -879,46 +831,126 @@ def put(me, name, loc, rot=(0, 0, 0), scale=(1, 1, 1), coll=C_LAD):
     return ob
 
 
-def barrel_fits(X, y, z, L=0.95, r=0.3):
-    for xx in (X - L / 2, X + L / 2):
-        for zz in (z - r + 0.04, z):
-            if half_w(xx, zz) < y + r + 0.03:
-                return False
-    return True
+def cargo_mesh(ob):
+    me = ob.data
+    bpy.data.objects.remove(ob, do_unlink=True)
+    return me
 
 
-def zak(loc, rz):
+def barrel_mesh(name):
+    # Gedraaid buikprofiel met vijf smalle banden en verdiept kops hout.
+    seg = 16
+    prof = [(-.385, .169), (-.402, .176), (-.402, .191), (-.387, .205)]
+    for x in (-.351, -.186, 0, .186, .351):
+        for dx in (-.008, .008):
+            t = x + dx
+            prof.append((t, .285 - .52 * t*t))
+    prof += [(.387, .205), (.402, .191), (.402, .176), (.385, .169)]
+    verts, uvs, faces, mis = [], [], [], []
+    for i, (x, r) in enumerate(prof):
+        for k in range(seg):
+            a = math.tau * k / seg
+            y, z = r * math.cos(a), r * math.sin(a)
+            verts.append((x, y, z))
+            uvs.append((.5 + x * .49, .48 + z * 1.15 + .22 * x*x + .04 * y))
+            if i:
+                j, h = i*seg + k, i*seg + (k+1)%seg
+                faces.append((j-seg, h-seg, h, j))
+                mis.append(int(i in (5, 7, 9, 11, 13)))
+    sm = [True] * len(faces)
+    faces.extend((tuple(reversed(range(seg))), tuple(range(len(verts)-seg, len(verts)))))
+    mb = MB()
+    mb.add(verts, faces, mis+[0, 0], sm+[False, False], uvs=uvs)
+    return cargo_mesh(mb.build(name, ['Vat_Eik', 'Hout_Vat_Band'], C_LAD, uv='vertex'))
+
+
+def sack_mesh(name):
+    # Gekreukte rollen wit doek zoals aan de zaagzijde van het museummodel.
+    # Drie omgeslagen randen aan de voorkant, platgedrukte onderzijde.
+    seg = 18
+    prof = [(.15, -.245), (.23, -.248), (.28, -.268), (.34, -.247),
+            (.46, -.254), (.51, -.273), (.60, -.248), (.70, -.261),
+            (.75, -.285), (.84, -.255), (.94, -.28), (1, -.265),
+            (.95, -.20), (1.01, -.075), (1.04, .08), (.95, .235), (.64, .29)]
+    verts, faces = [], []
+    for i, (r, y) in enumerate(prof):
+        for k in range(seg):
+            a = math.tau * k / seg
+            t = r * (.239 + .015*math.sin(3*a+5*y) + .018*math.cos(5*a+3*r)
+                     + .011*math.cos(8*a + 4*y))
+            verts.append((t * math.cos(a), y + .021 * math.cos(2*a+r),
+                          max(-.204, .89*t*math.sin(a))))
+            if i:
+                j, h = i*seg + k, i*seg + (k+1)%seg
+                faces.append((j-seg, j, h, h-seg))
+    faces.extend((tuple(range(seg)), tuple(reversed(range(len(verts)-seg, len(verts))))))
+    mb = MB()
+    mb.add(verts, faces, smooth=True)
+    return cargo_mesh(mb.build(name, ['Zak_Wit'], C_LAD, uv=None))
+
+
+mat_wood('Vat_Eik', (.66, .375, .19), .31)
+ME_VAT = barrel_mesh('Vat')
+ME_ZAK = sack_mesh('Zak_Rol')
+n_vat, n_zak = [0], [0]
+cargo_rng = random.Random(1778)
+
+
+def vat(x, y, z, length=.80, radius=.285, tilt=0):
+    n_vat[0] += 1
+    put(ME_VAT, 'Vat_%03d' % n_vat[0], (x, y, z),
+        (cargo_rng.uniform(-23, 23), tilt, cargo_rng.uniform(-2, 2)),
+        (length/.804, radius/.285, radius/.285))
+
+
+def rij(x0, x1, aantal, z, r=.285, y=.335):
+    step = (x1-x0)/aantal
+    for i in range(aantal):
+        vat(x0 + (i+.5)*step, y, z, step-.004, r, cargo_rng.uniform(-2.2, 2.2))
+
+
+def zak(x, z, w, h, tilt=0, y=.34, d=.57):
     n_zak[0] += 1
-    put(ME_ZAK, 'Zak_%02d' % n_zak[0], loc, (0, 0, rz))
+    put(ME_ZAK, 'Zak_%02d' % n_zak[0], (x, y, z),
+        (cargo_rng.uniform(-7, 7), tilt, cargo_rng.uniform(-6, 6)), (w/.48, d/.57, h/.42))
 
 
-RUNS = [-6.82, -5.82, -4.82, -3.82, -2.27, -0.72, 0.88, 1.88, 3.58, 4.58, 5.58, 7.73]
-ROWS_Y = [0.42, 1.06, 1.70, 2.34]
-Z_V1 = Z_RUIM + 0.30
-Z_V2 = Z_V1 + 0.58
-SACK_AT = {(-3.82, 0.42), (-0.72, 0.42), (1.88, 0.42), (3.58, 0.42), (7.73, 0.42)}
-for X in RUNS:
-    for y in ROWS_Y:
-        for lay, z in ((0, Z_V1), (1, Z_V2)):
-            if not barrel_fits(X, y, z):
-                continue
-            # Tegen de gebogen huid past soms alleen het bovenste vat.
-            # Laat het tot op de buik van de romp zakken.
-            if lay == 1 and not barrel_fits(X, y, Z_V1):
-                bodem = max(Z_RUIM, *(hull_z_at(X + dx, y + 0.15) for dx in (-0.45, 0.45)))
-                z = bodem + 0.27
-            if lay == 1 and (X, y) in SACK_AT:
-                zak((X + R.uniform(-0.1, 0.1), y + 0.05, z - 0.14), R.uniform(-8, 8))
-                continue
-            n_vat[0] += 1
-            put(ME_VAT, 'Vat_%03d' % n_vat[0], (X + R.uniform(-0.03, 0.03), y, z), (R.uniform(0, 360), 0, R.uniform(-2, 2)))
-for X, y in ((-7.75, 0.45), (-7.75, 1.0)):
-    if half_w(X, Z_RUIM + 0.2) > y + 0.35:
-        n_vat[0] += 1
-        put(ME_VAT, 'Vat_%03d' % n_vat[0], (X, y, Z_RUIM + 0.475), (0, 90, R.uniform(0, 360)))
-for (X, y, z, rz) in ((6.15, 0.5, Z_RUIM + 0.16, 10), (6.2, 0.55, Z_RUIM + 0.45, -20)):
-    zak((X, y, z), rz)
+# Voorste vakken tussen staanders en mastvoeten. De buitenste vaten
+# volgen de kromming van de romp. De witte rollen vullen open plekken.
+Z_V1, Z_V2 = Z_RUIM+.285, Z_RUIM+.855
+vat(-9.24, .26, 1.13, .52, .181, 35)
+vat(-8.51, .33, .92, .91, .231, 74)
+vat(-7.88, .33, .83, .67, .27)
+vat(-7.85, .33, 1.30, .65, .20)
+for a, b, count in ((-6.95, -3.86, 4), (-3.68, -2.83, 1), (-2.09, -.72, 2),
+                    (-.46, 1.99, 3), (2.18, 2.66, 1), (2.87, 5.86, 4)):
+    rij(a, b, count, Z_V1)
+for a, b, count in ((-7.35, -4.25, 4), (-3.68, -2.84, 1), (-1.57, -.72, 1),
+                    (-.46, 1.58, 3), (2.87, 5.86, 4)):
+    rij(a, b, count, Z_V2, .266)
+vat(6.65, .33, .676, .67, .26, -8)
+vat(6.66, .33, 1.19, .68, .234, -7)
+vat(7.36, .30, .98, .75, .257, -32)
+for spec in ((-9.36, 1.455, .68, .31, 16), (-7.16, .60, .40, .53, 12),
+             (-4.03, 1.118, .423, .523, -22), (-3.49, 1.514, .391, .266, -15),
+             (-3.07, 1.491, .437, .249, 15), (-1.85, 1.139, .581, .564, -12),
+             (.507, 1.523, 1.85, .246, 0), (1.81, 1.02, .404, .358, 17),
+             (1.80, 1.406, .421, .393, -16), (2.425, 1.11, .428, .491, -17),
+             (3.219, 1.502, .482, .238, 9), (4.39, 1.499, .512, .246, 15),
+             (5.66, 1.508, .363, .256, -8), (7.82, 1.375, .365, .356, -24)):
+    zak(*spec)
 
+# Dezelfde gedeelde meshes naar binnen toe, tot aan de opkomende kim.
+for y in (.924, 1.51, 2.096):
+    for i in range(-10, 9):
+        x = i*.81 + .18
+        floor = [hull_z_at(x+dx, y+.184) for dx in (-.37, .37)]
+        if None in floor:
+            continue
+        bottom = max(Z_RUIM, *floor)
+        for z in (bottom+.285, bottom+.855):
+            if z+.285 <= Z_TUSSEN-.104:
+                vat(x, y, z)
 
 # ------------------------------------------------------------------ masten en boegspriet
 def mast(name, X, z0, z1, r0, r1, collars=(), bands=()):
@@ -980,42 +1012,85 @@ mb.add(verts, faces, mis, True)
 mb.build('Vlag_Nederland', ['Vlag_Rood', 'Vlag_Wit', 'Vlag_Blauw'], C_TUIG, recalc=False, uv=None)
 
 # ------------------------------------------------------------------ boegbeeld
-# Zittende leeuw als houtsnijwerk in laag reliëf. De omtrek van de gevouwen
-# achterpoot, de manen en de gesloten bek draagt het beeld, ook van veraf.
-mb = MB()
+def bouw_boegleeuw():
+    """Geverfde, steigerende leeuw op de knie onder de boegspriet."""
+    mb = MB()
+
+    # U en V zijn punten op de museumfoto, diepte is t.o.v. de kiel.
+    # Ook de stralen van de dwarsdoorsneden zijn in pixels opgegeven.
+    def punt(u, v, diepte):
+        return Vector(((u - 1000) / 75, diepte / 75, (597 - v) / 75))
+
+    def ovaal(u, v, d, breedte, hoogte, diepte, mi=0, hoek=0):
+        mb.sphere(punt(u, v, d), 1 / 75, seg=10, rings=6, mi=mi,
+                  scale=(breedte, diepte, hoogte), rot=Matrix.Rotation(hoek * D2R, 3, 'Y'))
+
+    def baan(knopen, mi=0, seg=10):
+        pad = [punt(*k[:3]) for k in knopen]
+        ringen = []
+        for i, p in enumerate(pad):
+            richting = pad[min(i + 1, len(pad) - 1)] - pad[max(i - 1, 0)]
+            ringen.append((p, richting, knopen[i][3] / 75, knopen[i][-1] / 75))
+        mb.loft(ringen, seg=seg, mi=mi)
+
+    # Heup, lendenen, ribbenkast, schouders en hals.
+    baan([(1744, 305, 0, 7, 9), (1748, 297, 0, 15, 17), (1753, 288, 0, 19, 20),
+          (1757, 280, 0, 17, 19), (1760, 271, 0, 18, 22), (1762, 261, 0, 21, 26),
+          (1766, 250, 0, 22, 25), (1771, 240, 0, 18, 20), (1775, 226, 0, 13, 14)], seg=16)
+    # De staart krult langs de rug tegen de knie.
+    baan([(1747, 296, 0, 4), (1735, 290, 0, 4), (1728, 281, 0, 3.4),
+          (1727, 268, 0, 3), (1732, 255, 0, 3), (1739, 244, 0, 3),
+          (1741, 237, 0, 5), (1746, 230, 0, 3), (1747, 226, 0, .6)])
+
+    for zijde in (-1, 1):
+        s = zijde
+        # Gespannen achterpoten schrijlings om de boeg, hiel en gebogen voet.
+        baan([(1756, 286, 12*s, 9, 10), (1754, 295, 15*s, 12, 14),
+              (1748, 306, 16*s, 12, 15), (1746, 314, 16*s, 10, 13),
+              (1748, 321, 16*s, 8, 9), (1745, 327, 15*s, 7, 7),
+              (1735, 333, 13*s, 5, 5), (1729, 340, 11*s, 5, 6),
+              (1728, 345, 10*s, 5, 5)])
+        ovaal(1733, 347, 10*s, 9, 5, 6, hoek=11)
+        for teen in (-1, 0, 1):
+            ovaal(1739, 349, 10*s + teen*3.4, 4, 3.5, 2.5, hoek=16)
+
+        # Het verste voorbeen komt iets hoger uit bij de borst.
+        h = -11 if s > 0 else 0
+        baan([(1771, 242, 13*s, 11, 10), (1776, 249, 17*s, 11, 12),
+              (1777, 257 + .4*h, 18*s, 9, 9), (1780, 262 + .55*h, 18*s, 8, 8),
+              (1788, 264 + .7*h, 17*s, 8, 8), (1799, 264 + h, 14*s, 6, 7),
+              (1803, 265 + h, 13*s, 6, 6)])
+        ovaal(1804, 265 + h, 13*s, 8, 8, 8, hoek=10)
+        for teen in (-1, 0, 1):
+            ovaal(1807, 268 + h, 13*s + teen*4, 4.5, 5, 3, hoek=-15)
+
+    # Vergulde kraag, schedel en snuit. De kruin raakt de boegspriet.
+    ovaal(1770, 217, 0, 18, 30, 20, 1, 28)
+    ovaal(1781, 207, 0, 15, 16, 16, 1, 12)
+    ovaal(1789, 211, 0, 12, 9, 11, 1, -8)
+    ovaal(1792, 223, 0, 10, 6, 9, 1, 4)
+    ovaal(1797, 219, 0, 7, 1.8, 8, 2)
+    ovaal(1801, 210, 0, 3.1, 2.8, 5, 2)
+    for s in (-1, 1):
+        ovaal(1774, 201, 13*s, 5, 7, 4, 1, -20)
+        ovaal(1797, 215, 5*s, 7, 5, 6, 1)
+        ovaal(1790, 207, 12*s, 1.9, 1.5, 1.6, 2)
+        ovaal(1787, 204, 12*s, 6, 2, 3, 1, 13)
+        # Gesneden lokken in reliëf met een golvende, spitse uitloop.
+        for i in range(5):
+            u, v = 1764 + 5*i, 200 + 3*i
+            d = (10, 15, 17, 16, 12)[i] * s
+            baan([(u, v, d, 2), (u - 5, v + 6, d, 4), (u - 6, v + 12, d, 4.6),
+                  (u - 5, v + 18, d, 4.5), (u - 9, v + 26, d, 4),
+                  (u - 15, v + 30, .95*d, 3), (u - 15, v + 35, .9*d, .5)], 1, 8)
+        baan([(1785, 217, 10*s, 4), (1784, 224, 13*s, 6), (1780, 229, 15*s, 5),
+              (1776, 233, 16*s, 4), (1778, 239, 15*s, 3), (1783, 241, 12*s, .5)], 1, 8)
+        baan([(1786, 225, 6*s, 4), (1784, 233, 8*s, 6), (1790, 239, 7*s, 5),
+              (1794, 244, 6*s, 3), (1794, 249, 6*s, .6)], 1, 8)
+    return mb.build('Boegbeeld_Leeuw', ['Leeuw_Rood', 'Leeuw_Goud', 'Donker'], C_UIT, uv=None)
 
 
-def snijwerk(profiel, diepte, materiaal):
-    n = len(profiel)
-    punten = [(x_fwd(Z_BOEGBEELD) + x, y, Z_BOEGBEELD + z)
-              for y in (-diepte, diepte) for x, z in profiel]
-    vlakken = [tuple(range(n)), tuple(reversed(range(n, 2 * n)))]
-    for i in range(n):
-        j = (i + 1) % n
-        vlakken.append((i, j, j + n, i + n))
-    mb.add(punten, vlakken, mi=materiaal)
-
-
-snijwerk([(0.24, 0), (0.67, 0), (0.67, 0.09), (0.52, 0.17), (0.61, 0.29),
-          (0.77, 0.63), (0.83, 0.72), (0.81, 0.19), (0.76, 0.08), (0.76, 0),
-          (1.07, 0), (1.07, 0.08), (0.98, 0.16), (0.99, 0.51), (1.10, 0.93),
-          (1.11, 1.25), (0.62, 1.57), (0.49, 1.25), (0.43, 0.93), (0.27, 0.69),
-          (0.15, 0.43), (0.14, 0.21)], 0.145, 0)
-snijwerk([(0.21, 0.05), (0.51, 0.07), (0.63, 0.23), (0.68, 0.43), (0.61, 0.57),
-          (0.46, 0.60), (0.29, 0.51), (0.18, 0.31)], 0.190, 0)
-# Snuit, voorhoofd en een klein afgerond oor.
-snijwerk([(0.78, 1.39), (1.14, 1.36), (1.38, 1.38), (1.43, 1.51), (1.43, 1.58),
-          (1.28, 1.64), (1.20, 1.81), (1.07, 1.90), (0.98, 1.89), (0.90, 1.99),
-          (0.81, 1.99), (0.76, 1.91), (0.79, 1.77)], 0.165, 0)
-snijwerk([(0.50, 1.83), (0.41, 1.61), (0.50, 1.65), (0.36, 1.29),
-          (0.47, 1.34), (0.38, 0.99), (0.62, 1.10), (0.60, 0.86),
-          (0.80, 1.01), (0.92, 0.77), (1.07, 1.00), (1.16, 0.96),
-          (1.13, 1.25), (1.20, 1.21), (1.15, 1.40), (1.00, 1.56),
-          (0.98, 1.75), (0.82, 1.93), (0.65, 1.93)], 0.222, 1)
-leeuw = mb.build('Boegbeeld_Leeuw', ['Leeuw_Rood', 'Leeuw_Goud'], C_UIT, uv=None)
-rand = leeuw.modifiers.new('Gesneden randen', 'BEVEL')
-rand.width = 0.025
-rand.segments = 2
+leeuw = bouw_boegleeuw()
 
 # ------------------------------------------------------------------ uitrusting aan dek
 mb = MB()
@@ -1490,14 +1565,22 @@ def compare_with_photo(out_path, photo_path=None, samples=24, w=1400):
     photo_path = photo_path or os.path.join(os.path.dirname(MODELS_DIR or '.'), 'img', 'vigilantie.jpg')
     h = int(round(w * 667 / 2000))
     tmp = os.path.join(bpy.app.tempdir, 'vergelijk_render.png')
-    render_preview(tmp, samples)
-    out = np.concatenate([_load_pixels(tmp, w, h), _load_pixels(photo_path, w, h)], axis=0)
+    sc = bpy.context.scene
+    original = sc.render.resolution_y
+    try:
+        sc.render.resolution_y = round(sc.render.resolution_x * 667 / 2000)
+        render_preview(tmp, samples)
+    finally:
+        sc.render.resolution_y = original
+    photo = _load_pixels(photo_path, w, h)
+    render = _load_pixels(tmp, w, h)
+    out = np.concatenate([.5 * photo + .5 * render, render, photo], axis=0)
     _save_pixels(out, out_path)
     return out_path
 
 
 if DO_EXPORT and MODELS_DIR:
-    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(MODELS_DIR, 'vigilantie.blend'), compress=True)
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(MODELS_DIR, 'vigilantie-wip.blend'), compress=True)
     render_preview(os.path.join(MODELS_DIR, 'vigilantie-preview.png'))
     # De kleine versie verschijnt tijdens het decoderen van het model.
     poster = bpy.data.images.load(os.path.join(MODELS_DIR, 'vigilantie-preview.png'), check_existing=False)
