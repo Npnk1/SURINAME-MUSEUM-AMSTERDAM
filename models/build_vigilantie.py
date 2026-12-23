@@ -129,6 +129,9 @@ mat('Touw_Doek', 'rond', .85, glans=.05)
 mat('Doek_Foto', 'details', .85, glans=.05)
 mat('Goud_Foto', 'details', .30, glans=1., relief=.35, glanskleur=(1., .80, .42))
 mat('Verf_Rood', None, .40, glans=.42, glanskleur=(1., .60, .56))
+mat('Fig_Huid', None, .38, glans=.36, glanskleur=(1., .86, .76))
+mat('Fig_Stof', 'details', .78, glans=.10)
+mat('Fig_Lak', None, .25, glans=.62, glanskleur=(1., .90, .84))
 mat('Effen', None, .60)
 mat('Effen_Glans', None, .30, lak=.25, glans=.35)
 mat('IJzer', None, .36, glans=.7)
@@ -349,7 +352,7 @@ class MB:
             s.balk((c[0], c[1], z0), (c[0], c[1], z1), y1 - y0, x1 - x0, hout, (1, 0, 0), **kw)
 
     def plaat(s, poly, y0, y1, hout='ceder', fase=.014, foto=True, kl=None, achter=True, mi='Hout_Planken',
-              zij_foto=0., gewicht=None, rug=None, fotokl=(1, 1, 1), recht=False):
+              zij_foto=0., gewicht=None, rug=None, fotokl=(1, 1, 1), recht=False, wijk=None):
         """Plank uit een veelhoek in fotopunten: afgeschuinde voorkant met foto, zijkanten en rug van hout."""
         # de rand zit iets achter het voorvlak: daar moet hij op de lijn van de foto liggen
         q = [Vector((F.X(u), F.Z(v))) if recht else Vector(F.plek(u, v, y0 + fase)[::2]) for u, v in poly]
@@ -369,7 +372,8 @@ class MB:
         gx, gz = min(xs), min(zs)
         kv = s.kaart(max(xs) - gx + .02, max(zs) - gz + .02, gewicht)
         # rug(x, z): zoveel zakt de achterkant, voor een schuin aflopende bovenkant
-        P = lambda p, y: Vector((p.x, y, p.y - (rug(p.x, p.y) if rug and y == y1 else 0)))
+        # wijk(x, z): zoveel wijkt de achterkant naar de achtersteven, zodat de zijkant vanaf de foto niet te zien is
+        P = lambda p, y: Vector((p.x - (wijk(p.x, p.y) if wijk and y == y1 else 0), y, p.y - (rug(p.x, p.y) if rug and y == y1 else 0)))
         # voorvlak
         pts = [P(p, y0) for p in binnen]
         n_ = s.nerf(hout)
@@ -717,13 +721,14 @@ def glad(punten):
 
 # Binnenlijn van achtersteven en voorsteven in het snijvlak, als X bij elke hoogte Z.
 x_aft = lijn([(F.Z(v), F.X(u)) for u, v in F.LAT_BOVEN if u < 2300]
-             + [(F.Z(v), F.X(u)) for u, v in ((936, 1858), (909, 1817), (873, 1740), (853, 1626), (733, 1540), (641, 1400),
+             # in het tussendek loopt de ruimte achter het voorste hout van de spiegel nog een stuk door
+             + [(F.Z(v), F.X(u)) for u, v in ((890, 1872), (820, 1817), (775, 1740), (748, 1626), (733, 1540), (641, 1400),
                                               (531, 1100), (447, 896), (393, 795))] + [(.24, F.X(2330))])
 x_fwd = lijn([(F.Z(v), F.X(u)) for u, v in ((6205, 2423), (6250, 2412), (6325, 2390), (6400, 2366), (6460, 2336), (6520, 2302),
               (6565, 2272), (6604, 2242), (6640, 2194), (6662, 2167), (6689, 2145), (6722, 2096), (6754, 2055), (6784, 2004),
               (6816, 1944), (6856, 1852), (6892, 1768), (6932, 1672), (6960, 1600), (6980, 1545), (7025, 1410), (7060, 1250),
               (7085, 1180), (7125, 1050), (7165, 920))] + [(.24, F.X(6150))])
-BREED, Z_BREED = 3.42, 2.7
+BREED, Z_BREED = 3.68, 2.7
 
 
 def spant(z):
@@ -742,10 +747,10 @@ def spiegel(z):
 UA = .42                                    # breedste punt iets achter het midden
 # Halve breedte van de boeg, gemeten vanaf de voorsteven naar achteren: op het tussendek, het opperdek en de bak.
 # Teruggerekend uit de lijn waar dek en boord elkaar in de foto raken.
-_boeg = [[(0, 0), (.04, .20), (.17, .40), (.5, .78), (1.2, 1.32), (2.3, 1.98), (4, 2.72), (6, 3.15), (8, 3.36), (9.5, 3.42)],
-         [(0, 0), (.01, .10), (.1, .36), (.2, .68), (.35, .94), (.7, 1.22), (1.3, 1.52), (2.3, 2.02), (3.3, 2.5), (4.5, 2.95), (6, 3.22),
-          (8, 3.38), (9.5, 3.42)],
-         [(0, 0), (.11, .28), (.52, .54), (1.19, .95), (1.61, 1.30), (2.11, 1.68), (3.18, 2.40), (4.5, 2.95), (6, 3.2), (8, 3.36), (9.5, 3.42)]]
+_boeg = [[(0, 0), (.04, .20), (.17, .40), (.5, .78), (1.2, 1.32), (2.3, 1.98), (4, 2.80), (6, 3.35), (8, 3.60), (9.5, 3.68)],
+         [(0, 0), (.01, .10), (.1, .36), (.2, .68), (.35, .94), (.7, 1.22), (1.3, 1.52), (2.3, 2.06), (3.3, 2.62), (4.5, 3.17), (6, 3.48),
+          (8, 3.63), (9.5, 3.68)],
+         [(0, 0), (.11, .28), (.52, .54), (1.19, .95), (1.61, 1.30), (2.11, 1.68), (3.18, 2.42), (4.5, 3.05), (6, 3.42), (8, 3.61), (9.5, 3.68)]]
 BOEG = [glad([(d, y / BREED) for d, y in t]) for t in _boeg]
 
 
@@ -786,14 +791,33 @@ def dek_z(naam):
 
 Z_RUIM = .245
 Z_TUSSEN, Z_OPPER, Z_ACHTER, Z_BAK = [dek_z(n) for n in ('tussendek', 'opperdek', 'achterdek', 'bak')]
+# bovenkant van de brits langs de verre wand van het tussendek, op 1,9 achter de snede
+Z_PLATFORM = lijn([(F.plek(u, v, 1.915)[0], F.plek(u, v, 1.915)[2] + .03) for u, v in (
+    (1200, 1716), (1560, 1701), (2230, 1672), (2490, 1659), (3374, 1652), (4000, 1648), (5000, 1650), (5540, 1655), (5796, 1664), (6053, 1676), (6400, 1690))])
 X_BREUK = F.X(3177)                         # schot aan het eind van het achterdek
+KIM = .05                                   # het achterdek loopt naar de boord toe af: op de foto kijk je er precies langs
+
+
+def achter(x, y=0.):
+    """Bovenkant van het achterdek op diepte y."""
+    return Z_ACHTER(x) - KIM * y
+
+
+def over_rand(x, y=3.):
+    """Hoogte op diepte y die vanaf de foto net schuilgaat achter de voorrand van het achterdek."""
+    cx, cz = F.oog(x)
+    k = F.AFSTAND / (F.AFSTAND + y)
+    return cz + (Z_ACHTER(cx + (x - cx) * k) - cz) / k - .012
+
+
 X_BAK0 = F.X(5605)                          # begin van de bak
 
 # Bovenrand van de boord: (vanaf X, tot X, lijn X -> Z)
 _kuil = [op_huid(u, v) for u, v in ((3195, 1084), (3800, 1080), (4400, 1074), (5034, 1067))]
 _bak = [op_huid(u, v) for u, v in ((5036, 974), (5500, 962), (6075, 949), (6600, 934), (6940, 924))] + [F.plek(7110, 919, .02)]
 X_STAP = (_kuil[-1][0] + _bak[0][0]) / 2
-BOORD = [(-20., X_BREUK, lijn([(-13, 5.45), (F.X(430), 5.33), (F.X(600), 5.20), (F.X(760), 5.12), (F.X(1500), 4.93), (X_BREUK, 4.70)])),
+_achter = lijn([(-13, 5.45), (F.X(430), 5.33), (F.X(600), 5.20), (F.X(760), 5.12), (F.X(1500), 4.93), (X_BREUK, 4.70)])
+BOORD = [(-20., X_BREUK, lijn([(x, min(_achter(x), over_rand(x))) for x in [-13 + (X_BREUK + 13) * i / 20 for i in range(21)]])),
          (X_BREUK, X_STAP, lijn([(p[0], p[2]) for p in _kuil])),
          (X_STAP, 20., lijn([(p[0], p[2]) for p in _bak]))]
 
@@ -921,7 +945,8 @@ def bouw_huid():
         k = mb.kaart(1.95, .13)
         n_ = mb.nerf('ceder')
         kl_ = tint(.05, (.30, .28, .26))
-        q = [(x_aft(z0) + .02, .28, z0), (x_aft(z0) + .02, max(spiegel(z0), .3) + .08, z0), (x_aft(zt) + .02, max(spiegel(zt), .3) + .08, zt), (x_aft(zt) + .02, .28, zt)]
+        yv = .05 if 1.9 < z0 < 2.85 else .28
+        q = [(x_aft(z0) + .02, yv, z0), (x_aft(z0) + .02, max(spiegel(z0), .3) + .08, z0), (x_aft(zt) + .02, max(spiegel(zt), .3) + .08, zt), (x_aft(zt) + .02, yv, zt)]
         if z0 < 3.75:
             mb.los(q, [n_(p[1], (p[2] - z0) / .12) for p in q], 'Hout_Planken', kl_, (k, [(p[1], p[2] - z0) for p in q]), (1, 0, 0))
         if z0 > 2.9:
@@ -965,9 +990,9 @@ def bouw_snede():
     for naam in ('roer', 'spiegelplank', 'spiegellas', 'spiegelkop', 'roersteven', 'opvulhout_licht', 'opvulhout_donker'):
         y0, y1, hout, poly = F.PLATEN[naam]
         mb.plaat(poly, y0, y1, hout, .016 if naam == 'roer' else .010, fotokl=(1.15, 1.15, 1.12) if naam == 'roer' else (1, 1, 1),
-                 zij_foto={'spiegellas': .30, 'roersteven': .12}.get(naam, 0.))
+                 zij_foto={'spiegellas': .30}.get(naam, 0.), wijk=(lambda x, z: .17 if x > F.X(845) and 1.90 < z < 2.85 else 0.) if naam == 'roersteven' else None)
     # donkere vulling achter de naad tussen roer en achtersteven
-    mb.plaat([(622, 1446), (650, 1450), (700, 1552), (716, 1570), (735, 1612), (775, 1618), (850, 1618), (880, 1720), (925, 1820), (975, 1915),
+    mb.plaat([(622, 1446), (650, 1450), (700, 1552), (716, 1570), (735, 1612), (760, 1618), (780, 1618), (806, 1720), (850, 1820), (905, 1915),
               (1010, 2030), (1070, 2270), (1060, 2380), (1078, 2522), (1050, 2510), (1000, 2360), (940, 2215), (860, 2010), (790, 1840), (735, 1700),
               (660, 1520)], .03, .28, 'noten', .004, foto=False, kl=(.35, .30, .28))
     # De gezaagde ronding op het opvulhout: licht kops hout naar voren.
@@ -1028,9 +1053,9 @@ def min_gaten(cel, gaten):
     return uit
 
 
-def dek(naam, zf, xa, xb, gaten=(), y0=.19, plank=.19, dik=.05, schuin=0., kl=(1, 1, 1), hout='dek', onder=True, y_max=9.,
+def dek(naam, zf, xa, xb, gaten=(), y0=.19, plank=.19, dik=.05, schuin=0., hel=0., kl=(1, 1, 1), hout='dek', onder=True, y_max=9.,
         coll=None, mi='Hout_Dek', rand=()):
-    """Dek van losse delen langs X. xa schuift met schuin*y mee. rand: stukken voorrand uit de foto."""
+    """Dek van losse delen langs X. xa schuift met schuin*y mee, naar achteren zakt het hel*y. rand: stukken voorrand uit de foto."""
     mb = MB()
     for boven, onderk in rand:
         poly = boven + onderk[::-1]
@@ -1069,7 +1094,7 @@ def dek(naam, zf, xa, xb, gaten=(), y0=.19, plank=.19, dik=.05, schuin=0., kl=(1
                     hoek.append((x, y))
                 if (hoek[2][1] - hoek[1][1]) + (hoek[3][1] - hoek[0][1]) < 1e-3 or hoek[1][0] - hoek[0][0] < 1e-3:
                     continue
-                pts = [(x, y, zf(x)) for x, y in hoek]
+                pts = [(x, y, zf(x) - hel * (y - y0)) for x, y in hoek]
                 s_ = [(x - xa + .25, y) for x, y in hoek]
                 d_ = lambda y: (y - ya) / plank
                 mb.los(pts, [n_(x, d_(y)) for x, y in hoek], mi, k_, (kt, s_), (0, 0, 1))
@@ -1087,10 +1112,10 @@ G_RUIM = (F.X(3962), F.X(4677), -.1, .56)
 
 def bouw_dekken():
     dek('Dek_Ruim_Vloer', lambda x: Z_RUIM - .012, F.X(2300), F.X(6150), y0=.0, kl=(1.02, 1.0, .95), onder=False)
-    dek('Dek_Tussendek', Z_TUSSEN, F.X(975), F.X(6815), (G_TUSSEN, G_RUIM), rand=F.DEKRANDEN['tussendek'], kl=(.70, .58, .60))
+    dek('Dek_Tussendek', Z_TUSSEN, F.X(870), F.X(6815), (G_TUSSEN, G_RUIM), rand=F.DEKRANDEN['tussendek'], kl=(.70, .58, .60))
     dek('Dek_Opperdek', Z_OPPER, F.X(712), F.X(6975), (G_LADDER, G_LUIK, G_KLEIN), rand=F.DEKRANDEN['opperdek'], kl=(.88, .82, .82))
     dek('Dek_Achterdek', Z_ACHTER, F.X(434), F.X(3140), rand=F.DEKRANDEN['achterdek'],
-        kl=(.88, .80, .80))
+        hel=KIM, kl=(.88, .80, .80))
     dek('Dek_Bak', Z_BAK, X_BAK0, F.X(7150), ((3., 4.42, 2.30, 4.),), rand=F.DEKRANDEN['bak'], schuin=-.175, kl=(.74, .68, .70))
     # kopse plank langs het schuine begin van de bak
     mb = MB()
@@ -1105,15 +1130,18 @@ def bouw_dekken():
             xm, zm = (x0 + x1) / 2, (z0 + z1) / 2
             mb.balk((xm, .002, zm), (xm, .16, zm), x1 - x0, z1 - z0, 'grenen', (0, 0, 1), .011, foto=True, koppen=(1, 0))
             if w > .4:
-                mb.balk((xm, .16, zm), (xm, w, zm), x1 - x0 - .004, z1 - z0 - .004, 'grenen', (0, 0, 1), .006, koppen=(0, 0),
+                mb.balk((xm, .16, zm), (xm, w, zm - (KIM * (w - .16) if dekn == 'achterdek' else 0)), x1 - x0 - .004, z1 - z0 - .004, 'grenen', (0, 0, 1), .006, koppen=(0, 0),
                         gewicht=.45, kl=tint(.05, (.97, .93, .88)))
     # doorlopende ligger achter de koppen van het opperdek
-    for u0, u1, y in ((770, 1960, .115), (1960, 2300, .72), (2300, 4060, .115), (4706, 5250, .115), (5250, 5580, .50), (5580, 6900, .115)):
+    # Bij de matrozen (te lang voor dit dek) springt hij achter hun hoofd langs: gezien vanaf de foto blijft het een rechte band.
+    for u0, u1, y in ((770, 1462, .24), (1452, 1574, 1.50), (1564, 1960, .24), (1956, 3176, .74), (3168, 4060, .70), (4706, 5590, .62),
+                      (5580, 6900, .58)):
         n = max(1, round((u1 - u0) / 500))
         for i in range(n):
-            a, b = F.X(u0 + (u1 - u0) * i / n), F.X(u0 + (u1 - u0) * (i + 1) / n)
-            z = lambda x: Z_OPPER(x) - .135
-            mb.balk((a, y + .03, z(a)), (b, y + .03, z(b)), .05, .165, 'ceder', (0, 0, 1), .004, koppen=(0, 0), kl=(.52, .44, .40))
+            ua, ub = u0 + (u1 - u0) * i / n, u0 + (u1 - u0) * (i + 1) / n
+            va, vb = [F.V(Z_OPPER(F.X(u)) - .135) for u in (ua, ub)]
+            a, b = F.plek(ua, va, y + .03), F.plek(ub, vb, y + .03)
+            mb.balk(a, b, .05, .165 * (1 + y / F.AFSTAND), 'ceder', (0, 0, 1), .004, koppen=(0, 0), kl=(.52, .44, .40))
     # klampen langs de huid onder het tussendek en het opperdek
     mb.build('Dekbalken', C_ROMP)
 
@@ -1136,23 +1164,23 @@ def wand(mb, x0, y0, x1, y1, z0, z1, dik=.04, **kw):
 
 def bouw_kajuiten():
     mb = MB()
-    zo, za = Z_OPPER, lambda x: Z_ACHTER(x) - .05
+    zo, za = Z_OPPER, lambda x, y=0.: achter(x, y) - .05
     # kajuit met het waarschuwingsbord: voorpaneel, schuin paneel en zijwand
     y0 = .56
     lb, rb, ro, lo = hoek(985, 940, y0), hoek(1457, 962, y0), hoek(1491, 1528.6, y0), hoek(1022, 1528.6, y0)
-    lb.z, rb.z = za(lb.x), za(rb.x)
+    lb.z, rb.z = za(lb.x, lb.y), za(rb.x, rb.y)
     lo.z, ro.z = zo(lo.x), zo(ro.x)
     mb.bord((lb, rb, ro, lo), .045, 'paneel', rijen=3, kl=(.82, .80, .80))
     s0, s1 = hoek(1589, 1020, 1.22), hoek(1617.6, 1509.6, 1.22)
-    s0.z, s1.z = za(s0.x), zo(s1.x)
+    s0.z, s1.z = za(s0.x, s0.y), zo(s1.x)
     mb.bord((rb, s0, s1, ro), .045, 'paneel', rijen=1, kl=(1.05, 1.04, 1.0))
-    e0, e1 = Vector((s0.x + .02, 2.32, za(s0.x))), Vector((s1.x + .02, 2.32, zo(s1.x)))
+    e0, e1 = Vector((s0.x + .02, 2.32, za(s0.x, 2.32))), Vector((s1.x + .02, 2.32, zo(s1.x)))
     mb.bord((s0, e0, e1, s1), .045, 'paneel', naar=(1, -.2, 0), rijen=1, kl=(1.0, .98, .95))
     # wand met de paneeldeur
     y = F.diepte(-6.6, 1510, zo(-6.6))
     lb, rb, ro, lo = hoek(1762, 1005, y), hoek(2433, 1023, y), hoek(2409, 1511, y), hoek(1757, 1508, y)
     for p in (lb, rb):
-        p.z = za(p.x)
+        p.z = za(p.x, p.y)
     for p in (lo, ro):
         p.z = zo(p.x)
     mb.bord((lb, rb, ro, lo), .045, 'paneel', rijen=3, kl=(1.03, 1.02, .99))
@@ -1213,7 +1241,7 @@ def bouw_kajuiten():
         q = [Vector((xt0, 0, zt)), Vector((xt0, y1, ztv)), Vector((xb0, y1, zb)), Vector((xb0, 0, zb))]
         d = (xt1 - xt0 + xb1 - xb0) / 2
         mb.bord(q, d, hout, naar=(-1, 0, 0), rijen=rijen, kl=kl, fase=.007)
-    schot(x0, x1, x0b, x1b, z1, z0, w, 'paneel', (1.0, .97, .92), rijen=3)
+    schot(x0, x1, x0b, x1b, z1, z0, w, 'paneel', (1.0, .97, .92), ztv=z1 - KIM * w, rijen=3)
     # schot aan het einde van het achterdek, van staande delen
     xt0, xt1, xb0, xb1 = F.X(3181), F.X(3199), F.X(3175), F.X(3195)
     zt, zb = F.Z(725), F.Z(1565)
@@ -1242,13 +1270,13 @@ def bouw_kajuiten():
     dlat(ya + .09, yb - .09, zb + .15, 3.86, .018, 'paneel', (.98, .93, .86))
     # grijze koker achter het dwarsschot, zoals op het museummodel
     c = F.plek(2764, 1441, 2.12)
-    mb.draai((c[0], 2.12, zo(c[0])), (c[0], 2.12, za(c[0])), [(0, .49), (1, .49)], 40, 'Effen', (.040, .029, .020))
+    mb.draai((c[0], 2.12, zo(c[0])), (c[0], 2.12, za(c[0], 2.12) + .02), [(0, .49), (1, .49)], 40, 'Effen', (.040, .029, .020))
 
     # schot onder de bak, schuin naar achteren, met zware bovenregel
-    x0, x1 = F.X(5592), F.X(5618)
+    x0, x1 = F.X(5595), F.X(5618)
     zt, zb = F.Z(1190), zo(x0)
     w = 3.2
-    dx = -.095 * w
+    dx = -.045 * w
     t0, t1 = F.X(5628), F.X(5642)
     q = [Vector((t0 - .03, 0, zt)), Vector((t0 - .03 + dx, w, zt)), Vector((x0 + dx, w, zb)), Vector((x0, 0, zb))]
     mb.bord(q, .075, 'paneel', naar=(-1, 0, 0), rijen=2, kl=(.93, .92, .90))
@@ -1271,7 +1299,7 @@ def bouw_kajuiten():
 
     # staanders in de snede. In het ruim zijn het smalle schotjes die naar binnen doorlopen.
     mb = MB()
-    diep = [.12, 1.5, .12, .85, .85, .85, .6, .22, .22]
+    diep = [.12, 1.5, .115, .85, .85, .85, .6, .115, .115]
     for (ulb, urb, ulo, uro, vb, vo, hout), dp in zip(F.STIJLEN, diep):
         d = lambda u, v: Vector((F.X(u), 0, F.Z(v)))
         m0 = (d(ulo, vo) + d(uro, vo)) / 2
@@ -1280,24 +1308,24 @@ def bouw_kajuiten():
         a = Vector((0, dp / 2 + .003, 0))
         mb.balk(m0 + a, m1 + a, dp, br, hout, (1, 0, 0), .009, foto=True, koppen=(0, 0), kl=tint(.03, (1.03, 1.02, .99)) if hout != 'noten' else (1, 1, 1))
     # stijlen onder de brits achter in het tussendek
-    for u in (1464, 1686, 1905, 2230, 2486, 3560, 3905, 4854, 5437, 5776, 6200):
+    for u in (1464, 1686, 1905, 2230, 2486, 3976, 4854, 5437, 5776):
         x, _, z = F.plek(u, 1700, 1.98)
         if half_w(x, 2.4) > 2.2:
             mb.blok(x - .04, x + .04, 1.93, 2.0, Z_TUSSEN(x), Z_OPPER(x) - .05, 'grenen', 'z', koppen=(0, 0), fase=.006)
     mb.build('Staanders', C_INT)
 
     # brits langs de verre wand van het tussendek en de korte britsen in de uiteinden
-    zp = lijn([(-9, 2.12), (-5.4, 2.18), (6.5, 2.2)])
+    zp = Z_PLATFORM
     dek('Tussendek_Platform_Boven', zp, F.X(1100), F.X(6500), y0=1.93, plank=.21, coll=C_INT, kl=(.98, .95, .9))
     mb = MB()
-    zp2 = lijn([(-9, 2.08), (-5.4, 2.14), (6.5, 2.16)])
     for i in range(12):
         a, b = -9. + i * 1.33, -9. + (i + 1) * 1.33
         if half_w(b, 2.2) > 2.2 and half_w(a, 2.2) > 2.2:
-            mb.balk((a, 1.915, zp(a) - .03), (b, 1.915, zp(b) - .03), .03, .07, 'dek', (0, 0, 1), .005, koppen=(0, 0))
-    for (boven, onder), y1, x0, x1 in ((F.BRITS_ACHTER, .82, None, None), (F.BRITS_BOEG, .80, None, None)):
-        poly = list(boven) + list(onder)[::-1]
-        mb.plaat(poly, .0, y1, 'dek', .009, mi='Hout_Dek', kl=(1.02, 1.0, .96))
+            mb.balk((a, 1.915, zp(a) - .032), (b, 1.915, zp(b) - .032), .03, .06, 'dek', (0, 0, 1), .005, koppen=(0, 0))
+    for (boven, onder), y1 in ((F.BRITS_ACHTER, .78), (F.BRITS_BOEG, .55)):
+        mb.plaat(list(boven) + list(onder)[::-1], .0, y1, 'dek', .009, mi='Hout_Dek', kl=(.62, .58, .62))
+    # achter het hout van de spiegel loopt de bovenste brits nog door
+    mb.plaat([(780, 1754), (890, 1758.5), (890, 1777), (780, 1773)], .03, .78, 'dek', .004, foto=False, mi='Hout_Dek', kl=(.62, .58, .62))
     mb.build('Britsen_Uiteinden', C_INT)
 
 
@@ -1340,7 +1368,7 @@ def ladder(mb, a, b, y0, y1, n, br=.082, dik=.036, kl=(1.03, 1.03, 1.0)):
         mb.balk(A + o, B + o, dik, br, 'grenen', (-d.z, 0, d.x), .006, kl=tint(.02, kl))
     for i in range(1, n + 1):
         p = A.lerp(B, i / (n + 1))
-        mb.balk(p + Vector((0, y0 + .012, 0)), p + Vector((0, y1 - .012, 0)), .12, .022, 'grenen', (0, 0, 1), .004, koppen=(0, 0), kl=tint(.03, kl))
+        mb.balk(p + Vector((0, y0 + .012, 0)), p + Vector((0, y1 - .012, 0)), .098, .022, 'grenen', (0, 0, 1), .004, kl=tint(.03, kl))
 
 
 def rooster(mb, x0, x1, y0, y1, zf, nx, ny, rand=.05, hoog=.045, kl=(1.02, .99, .94)):
@@ -1363,9 +1391,16 @@ def rooster(mb, x0, x1, y0, y1, zf, nx, ny, rand=.05, hoog=.045, kl=(1.02, .99, 
         mb.balk((a, y, top(a) + .0005), (b, y, top(b) + .0005), ly * .42, .007, 'dek', (0, 0, 1), .002, koppen=(0, 0), kl=tint(.03, kl), gewicht=.8)
     q = [(a, c, top(a) - .0065), (b, c, top(b) - .0065), (b, d, top(b) - .0065), (a, d, top(a) - .0065)]
     ROOSTER_BODEM.append(q)
+    # De latten van het echte rooster zijn dikker dan je van boven ziet: daardoor laat het maar kleine vlekjes licht door.
+    for x, w in [(a + lx * i, lx * .23) for i in range(nx + 1)]:
+        for s in (-w, w):
+            ROOSTER_SCHADUW.append([(x + s, c, top(x)), (x + s, d, top(x)), (x + s, d, top(x) - .040), (x + s, c, top(x) - .040)])
+    for y, w in [(c + ly * i, ly * .21) for i in range(ny + 1)]:
+        for s in (-w, w):
+            ROOSTER_SCHADUW.append([(a, y + s, top(a)), (b, y + s, top(b)), (b, y + s, top(b) - .040), (a, y + s, top(a) - .040)])
 
 
-ROOSTER_BODEM = []
+ROOSTER_BODEM, ROOSTER_SCHADUW = [], []
 
 
 def bouw_trappen():
@@ -1390,6 +1425,12 @@ def bouw_trappen():
             r = q if op > 0 else [(x, y, z - .004) for x, y, z in q]
             mb.los(r, [(0, 0)] * 4, 'Effen', (.012, .007, .004), (mb.kaart(.3, .3), [(0, 0), (.3, 0), (.3, .3), (0, .3)]), (0, 0, op))
     mb.build('Luik_Rooster_Bodem', C_INT).visible_shadow = False
+    # alleen voor de schaduw, gaat niet mee in het bestand
+    me = bpy.data.meshes.new('Schaduw_Roosters')
+    me.from_pydata([p for q in ROOSTER_SCHADUW for p in q], [], [tuple(range(4 * i, 4 * i + 4)) for i in range(len(ROOSTER_SCHADUW))])
+    ob = bpy.data.objects.new('Schaduw_Roosters', me)
+    C_LICHT.objects.link(ob)
+    ob.visible_camera = ob.visible_glossy = ob.visible_diffuse = ob.visible_transmission = False
 
 
 # ------------------------------------------------------------------ poorten in de boord
@@ -2068,12 +2109,11 @@ def bouw_stuurwerk():
     for u_o, u_b, sch in ((1554, 1573, 1), (1773, 1788, 1)):
         for y0, y1 in ((.42, .74), (1.16, .82)):
             o = P(u_o, 938, y0)
-            o.z = Z_ACHTER(o.x) + .03
+            o.z = achter(o.x, o.y) + .03
             t = P(u_b, 712, y1)
             mb.balk(o, t, .062, .058, 'grenen', (0, 1, 0), .006, kl=tint(.04, (.60, .54, .80) if y0 < 1 else (.16, .12, .14)))
         o0, o1 = P(u_o, 938, .36), P(u_o, 938, 1.22)
-        z = Z_ACHTER(o0.x) + .022
-        mb.balk((o0.x, .34, z), (o0.x, 1.24, z), .085, .048, 'ceder', (0, 0, 1), .006, kl=(.55, .40, .38))
+        mb.balk((o0.x, .34, achter(o0.x, .34) + .022), (o0.x, 1.24, achter(o0.x, 1.24) + .022), .085, .048, 'ceder', (0, 0, 1), .006, kl=(.55, .40, .38))
         m = P((u_o + u_b) / 2 + 2, 842, .5)
         mb.balk((m.x, .54, m.z), (m.x, 1.04, m.z), .034, .046, 'grenen', (0, 0, 1), .005, kl=(.40, .32, .40))
     # stuurwiel, bijna op zijn kant gezien
@@ -2224,6 +2264,27 @@ def bouw_dekspullen():
     mb.build('Kettingen', C_UIT)
 
 
+# ------------------------------------------------------------------ mensen
+def bouw_figuren():
+    """De tot slaaf gemaakte mensen op het opperdek en in het tussendek, en de bemanning. Houdingen: personen.py, lichamen: figuren.py.
+    Eén object per groep. De foto is een panorama: links en rechts van de grote mast stond de lens op een andere plek, en wie diep in
+    het schip staat zou daardoor vanuit beide plekken te zien zijn. Daarom onthoudt elke groep bij welk oogpunt hij hoort."""
+    import figuren as FG, personen as PS
+    for m in (FG, PS):
+        importlib.reload(m)
+
+    def rand(punten):
+        X, Z = [F.X(u) for u, v in punten], [F.Z(v) for u, v in punten]
+        return lambda x: float(np.interp(x, X, Z))
+    FG.DEK.update(opper=Z_OPPER, tussen=Z_TUSSEN, achter=achter, bak=Z_BAK, platform=Z_PLATFORM,
+                  brits_achter=rand(F.BRITS_ACHTER[0]), brits_boeg=rand(F.BRITS_BOEG[0]))
+    for naam, lijst in (('Mensen_Opperdek', PS.OPPERDEK), ('Mensen_Tussendek', PS.TUSSENDEK), ('Bemanning', PS.BEMANNING)):
+        for kant in ('links', 'rechts'):
+            groep = [FG.figuur(p) for p in lijst if FG.kant(p) == kant]
+            ob = FG.bouw(naam + ('_Achter' if kant == 'links' else '_Voor'), groep, C_FIG, [M['Fig_Huid'], M['Fig_Stof'], M['Fig_Lak']])
+            ob['oog'] = kant
+
+
 # ------------------------------------------------------------------ ankers voor de informatiepunten
 def bouw_ankers():
     """Ankers in modelmaat, op de snede of op het voorste zichtbare oppervlak, gekoppeld aan hun onderdeel.
@@ -2255,31 +2316,66 @@ EXPOSURE = 0.
 WIT = (1., .985, .955)
 
 
-def lamp(naam, plaats, doel, maat, energie, kleur=WIT, hoek=None):
-    """Kleine felle lamp. hoek: (openingshoek, zachtheid) voor een spot met een bundel."""
-    if hoek:
-        ld = bpy.data.lights.new(naam, 'SPOT')
-        ld.spot_size, ld.spot_blend, ld.shadow_soft_size = hoek[0] * D2R, hoek[1], maat / 2
-    else:
-        ld = bpy.data.lights.new(naam, 'AREA')
-        ld.shape, ld.size = 'DISK', maat
-    ld.energy, ld.color = energie, kleur
+def lamp(naam, plaats, sterkte, maat, op=None, af=None, boven=None, onder=None, kleur=WIT):
+    """Kleine felle museumspot met kleppen. sterkte: licht op tien eenheden afstand van de lamp, voor elke lamp gelijk
+    te vergelijken. op, af: waar de bundel in het snijvlak (y = 0) begint en ophoudt, als twee X-waarden. boven, onder:
+    alleen boven of onder die hoogte."""
+    P = Vector(plaats)
+    doel = Vector((sum((op or af) + (af or op)) / 4, 0, 3.2))
+    ld = bpy.data.lights.new(naam, 'POINT')
+    ld.shadow_soft_size, ld.color = maat / 2, kleur
+    ld.energy = sterkte * (doel - P).length_squared
     ob = bpy.data.objects.new(naam, ld)
     C_LICHT.objects.link(ob)
-    ob.location = plaats
-    ob.rotation_euler = (Vector(doel) - Vector(plaats)).to_track_quat('-Z', 'Y').to_euler()
+    ob.location = P
+    try:
+        ld.use_nodes = True
+    except Exception:
+        pass
+    nt = ld.node_tree
+    em = next(n for n in nt.nodes if n.type == 'EMISSION')
+    geo, xyz = nt.nodes.new('ShaderNodeNewGeometry'), nt.nodes.new('ShaderNodeSeparateXYZ')
+    nt.links.new(geo.outputs['Incoming'], xyz.inputs[0])
+
+    def reken(soort, a, b):
+        n = nt.nodes.new('ShaderNodeMath')
+        n.operation = soort
+        for k, w in enumerate((a, b)):
+            if isinstance(w, (int, float)):
+                n.inputs[k].default_value = w
+            else:
+                nt.links.new(w, n.inputs[k])
+        return n.outputs[0]
+    # X waar de straal door het snijvlak gaat
+    x = reken('ADD', reken('MULTIPLY', reken('DIVIDE', xyz.outputs['X'], xyz.outputs['Y']), -P.y), P.x)
+    z = reken('ADD', reken('MULTIPLY', reken('DIVIDE', xyz.outputs['Z'], xyz.outputs['Y']), -P.y), P.z)
+    m = 1.
+    for grens, van, naar, plek in ((op, 0., 1., x), (af, 1., 0., x), (boven, 0., 1., z), (onder, 1., 0., z)):
+        if grens:
+            r = nt.nodes.new('ShaderNodeMapRange')
+            r.interpolation_type = 'SMOOTHSTEP'
+            r.inputs['From Min'].default_value, r.inputs['From Max'].default_value = grens
+            r.inputs['To Min'].default_value, r.inputs['To Max'].default_value = van, naar
+            nt.links.new(plek, r.inputs['Value'])
+            m = reken('MULTIPLY', r.outputs[0], m)
+    nt.links.new(m, em.inputs['Strength'])
     return ob
 
 
-# Twee museumspots kruisen elkaar, zoals op de foto: de schaduwen vallen links in het schip naar achteren en rechts naar
-# voren, en in de kuil liggen er twee naast elkaar. Hun richting is uit die schaduwen teruggerekend. Verder is er bijna
-# geen omgevingslicht: tussendek en ruim worden daardoor naar achteren vanzelf donker.
+# De plaats van de lampen is teruggerekend uit de schaduwen op de foto: de schaduw van een paal op de vloer wijst precies
+# van de lamp af. Achter en in het midden komt het licht van rechts, voor van links; bij het grote luik liggen er twee
+# schaduwen naast elkaar. Een steile lamp maakt de voorste strook van de vloeren lichter. Verder is er bijna geen
+# omgevingslicht: tussendek en ruim worden daardoor naar achteren vanzelf donker.
 
 
 def bouw_licht():
-    lamp('Licht_Rechts', (5.2, -16., 18.9), (-6.9, 0, 3.2), .34, 131000, hoek=(37, 1.))
-    lamp('Licht_Links', (-3., -9., 16.5), (5.7, 0, 3.0), .22, 43000, hoek=(50, 1.))
-    lamp('Licht_Boven', (-4., -5.5, 18.5), (-4.2, 0, 3.), .30, 13500, hoek=(32, 1.))
+    dek = (2.88, 3.0)
+    lamp('Licht_Spiegel', (2.9, -16., 15.3), 187, .32, af=(-8.6, -7.9), boven=dek)
+    lamp('Licht_Achter_Onder', (2.9, -16., 18.3), 201, .32, af=(-8.6, -7.9), onder=dek)
+    lamp('Licht_Achter', (2.9, -16., 18.3), 201, .32, op=(-8.6, -7.9), af=(-5.6, -4.4))
+    lamp('Licht_Midden', (3.7, -10.6, 13.3), 190, .20, op=(-5.6, -4.4), af=(-.2, 3.6))
+    lamp('Licht_Voor', (-17.9, -20., 28.8), 256, .50, op=(-3.2, 2.6))
+    lamp('Licht_Boven', (-3.6, -5.5, 18.2), 60, .30, op=(-6.2, -4.4), af=(-2.2, .4))
     w = sc.world or bpy.data.worlds.new('World')
     sc.world = w
     try:
@@ -2391,13 +2487,21 @@ def _bewaar(a, path, formaat='PNG', kwaliteit=90):
     bpy.data.images.remove(im)
 
 
+def toon_oog(kant):
+    """Figuren horen bij één oogpunt van het panorama: verberg de andere groep voor de lens (hun schaduw blijft).
+    kant: 'links', 'rechts' of None voor alles."""
+    for o in bpy.data.objects:
+        if 'oog' in o.keys():
+            o.visible_camera = kant is None or o['oog'] == kant
+
+
 def foto_render(path, breedte=4200, samples=48, van=0, tot=8400, wit=True):
     """Rendert vanuit de oogpunten van het panorama en naait de stroken aan elkaar.
     De naad tussen links en rechts ligt achter de grote mast, de overige stroken lopen in elkaar over."""
     hoogte = round(breedte / 3)
     k = breedte / F.FOTO_B
     n = 6
-    grens = [0] + [1490 + (2436 - 1490) * i / n for i in range(n + 1)] + [3374, 8400]
+    grens = [0] + [1490 + (2436 - 1490) * i / n for i in range(n + 1)] + [F.NAAD, F.FOTO_B]
     ogen = [F.OOG_ACHTER]
     for i in range(n):
         t = (i + .5) / n
@@ -2433,6 +2537,7 @@ def foto_render(path, breedte=4200, samples=48, van=0, tot=8400, wit=True):
             p0, p1 = max(0, round((a - ma) * k)), min(breedte, round((b + mb_) * k))
             r.border_min_x, r.border_max_x = p0 / breedte, p1 / breedte
             zet_camera(cam, *oog)
+            toon_oog('links' if i < len(ogen) - 1 else 'rechts')
             bpy.ops.render.render(write_still=True)
             px = _lees(tmp)
             px[..., :3] = kromme(px[..., :3] / np.maximum(px[..., 3:4], 1e-4)) * px[..., 3:4]
@@ -2451,6 +2556,7 @@ def foto_render(path, breedte=4200, samples=48, van=0, tot=8400, wit=True):
         sc.camera, r.resolution_x, r.resolution_y, r.filepath, sc.cycles.samples, r.use_border, r.use_crop_to_border = oud
         ist.file_format, ist.color_mode = ist_oud
         bpy.data.objects.remove(cam, do_unlink=True)
+        toon_oog(None)
         for o, dx in schuif:
             o.location.x -= dx
     uit /= np.maximum(som, 1e-4)
@@ -2489,6 +2595,7 @@ doe('spil', bouw_spil)
 doe('stuurwerk', bouw_stuurwerk)
 doe('geschut', bouw_geschut)
 doe('dekspullen', bouw_dekspullen)
+doe('figuren', bouw_figuren)
 doe('ankers', bouw_ankers)
 bouw_licht()
 bouw_camera()

@@ -1,5 +1,49 @@
 # De Vigilantie · museum model
 
+## Work in progress on `model-opus` (23 December 2026)
+
+This branch rebuilds the model to match the museum photograph. It is **not finished**. The website still shows the previous model: [vigilantie.glb](vigilantie.glb), both previews and `js/ship-model.js` are unchanged since `6206cbc`, and everything from "Built and verified" down describes that model.
+
+State of the new scene: 118 objects, 710,108 triangles, all ten anchors present, saved in [vigilantie-wip.blend](vigilantie-wip.blend). [build_vigilantie.py](build_vigilantie.py) uses [foto_maten.py](foto_maten.py) (measurements and camera positions), [figuren.py](figuren.py) and [personen.py](personen.py) (figures and their poses) and the textures made by [make_textures.py](make_textures.py). The new builder does not export a GLB yet.
+
+| Stage | State |
+| --- | --- |
+| 1. Materials | Done, committed |
+| 2. Hull | Done, committed |
+| 3. Hold | Done, committed; a few sizes and colours still differ |
+| 4. Figures | Placed and posed; corrections below are open |
+| 5. Details | Built; colours and shapes below are open |
+| 6. Light | Lamps placed from the shadows measured in the photograph; brightness not balanced |
+| Final rounds, export, page checks, push | Not started |
+
+### The 15 biggest differences at the start, and where they stand
+
+1. Perspective nearly orthographic: solved in the scene, the web viewer still has to follow.
+2. One uniform pink wood: replaced by wood cut from the photograph.
+3. Bow an angular block: rebuilt with three laminations.
+4. Stern one block with laths: rebuilt from separate parts.
+5. Barrels smooth and orange: rebuilt. The upright barrel still needs a closed dark red lid, and the bow barrels are too small.
+6. Sacks like stone: rebuilt as rolled cloth. The one in the stern hold is still too short and too dark.
+7. Main-deck figures stiff, white cloth: replaced, with pink cloth and children.
+8. Tween-deck people too far back and too light: moved to the front edge. Skin and hair are still too light.
+9. Quarterdeck flat with a high bulwark: now rises aft. Its edge is still too light.
+10. Cabins flat: rebuilt. Shadow notches are missing, and a dark corner post and a raised block behind the bench should go.
+11. Forecastle too narrow: rebuilt.
+12. Capstan, wheel and windlass coarse: rebuilt. The capstan cap should be a flat disc with a low dome.
+13. Guns a ball with a box: rebuilt. Barrels, plank and ports still have the wrong colours.
+14. Posts and beam ends all alike: rebuilt.
+15. Light flat: measured lamps are in. The balance is still wrong.
+
+### Still open
+
+- **Figures below deck:** skin about 20% darker, hair and boots much darker; hip cloth of lying people narrower and tight at the waist, bodies thicker; the rows at the back almost lost in the dark; heads missing behind the hatch bars and near the main mast; corrected poses for `rij_1`, `rij_5` to `rij_7`, `knieen_op`, `boeg_boven`, `boeg_onder`, `fokke_staand`, `man_paal` and `man_staand`.
+- **Figures in general:** `vrouw_schot` leans too little, seated people have cloths that are too wide, and it is not checked whether feet pass through the hull. About 560,000 triangles must go down to 350,000 to 400,000.
+- **Light:** the waist and the tween deck are too bright and orange, and the bow berths are fully lit where the photograph shows two narrow wedges. The foremast throws a straight shadow on the forecastle bulwark where the photograph shows a round arch. Only the bow was compared with the photograph after the last lamp change; the cabins, waist and middle of the tween deck were not.
+- **Details:** rails too dark, mast collars too yellow and too much like rope, bowsprit foot too shiny and without its notch, lion too bulky, gun carriages and hatch cover too yellow.
+- **Rotated views** have not been reviewed.
+- **Viewer and export:** bake the light, export under 10 MB, adapt camera and light in `js/ship-model.js`, make new previews, check `schip.html` and `docent-schip.html` at 1280 px and 390 px.
+- **[CREDITS.md](CREDITS.md)** still says that no photo pixels are used. That is no longer true for the new textures.
+
 The current scene is [vigilantie-wip.blend](vigilantie-wip.blend). The original `vigilantie.blend` remains unchanged. The recovery checkpoint at `1a3989b` combined the existing builder and the surviving lion and cargo drafts. The most recent Blender autosave had contained only the startup objects.
 
 ## Built and verified

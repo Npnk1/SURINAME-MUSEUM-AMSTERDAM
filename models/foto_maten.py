@@ -10,6 +10,8 @@ SCHAAL, U_NUL, V_NUL = 315.0, 4200.0, 2507.4
 AFSTAND = 10.0
 OOG_RECHTS, OOG_LINKS, OOG_ACHTER = (-1.52, 5.31), (-6.83, 5.26), (-6.83, 4.68)
 FOTO_B, FOTO_H = 8400, 2800
+NAAD = 3374            # hier gaat de linkerfoto over in de rechter, achter de grote mast
+KANT = None            # 'links' of 'rechts': reken met dat ene oogpunt (losse figuren). None: het oogpunt volgt uit x
 
 
 def X(u):
@@ -33,7 +35,7 @@ def oog(x):
     De naad tussen beide foto's ligt achter de grote mast, daarom is de sprong daar kort."""
     a = min(max((x + 8.6) / 3.0, 0.0), 1.0)
     k = min(max((x + 2.5) / .1, 0.0), 1.0)
-    k = k * k * (3 - 2 * k)
+    k = {'links': 0., 'rechts': 1.}.get(KANT, k * k * (3 - 2 * k))
     cz = OOG_ACHTER[1] + (OOG_LINKS[1] - OOG_ACHTER[1]) * a
     return OOG_LINKS[0] + (OOG_RECHTS[0] - OOG_LINKS[0]) * k, cz + (OOG_RECHTS[1] - cz) * k
 
@@ -229,7 +231,7 @@ BALKEN = {
 # (U links boven, U rechts boven, U links onder, U rechts onder, V boven, V onder, soort)
 STIJLEN = [
     (1362, 1401, 1374, 1406, 1578, 1913, 'grenen'), (2984, 3014, 2996, 3022, 1586, 1975, 'grenen'),
-    (6358, 6402, 6352, 6400, 1637, 1957, 'grenen'),
+    (6391, 6421, 6372, 6394, 1637, 1957, 'grenen'),
     (1383, 1412, 1390, 1418, 1934, 2236, 'grenen'), (1833, 1863, 1850, 1882, 1948, 2368, 'grenen'),
     (2996, 3027, 3011, 3045, 1992, 2430, 'grenen'), (4857, 4885, 4844, 4878, 1992, 2432, 'grenen'),
     (3990, 4066, 3972, 4047, 1594, 2437, 'noten'), (5043, 5110, 5014, 5092, 1593, 2425, 'noten'),
@@ -410,6 +412,8 @@ def details_plek():
 
 
 DETAILS_PLEK = details_plek()
+# Vrije hoek van details.png: doek voor de figuren en een effen wit vlak voor alles wat alleen vertexkleur heeft.
+DOEK_PLEK = {'roze': (640, 600, 256, 164), 'wit': (900, 600, 122, 130), 'effen': (900, 736, 28, 28)}
 
 
 def uv_detail(naam, u, v):

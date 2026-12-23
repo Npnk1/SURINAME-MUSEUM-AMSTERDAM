@@ -548,4 +548,28 @@ if 'details' in ALLEEN:
             t = t[:h * n, :w * n]
             t = np.pad(t, ((0, h * n - t.shape[0]), (0, w * n - t.shape[1]), (0, 0)), mode='edge').reshape(h, n, w, n, 3).mean((1, 3))
         DET[y:y + h, x:x + w] = t[:h, :w]
+    # doek van de figuren: op het opperdek wit met oudroze vlekken, in het tussendek wit. Kleuren gemeten in de foto.
+    def wolk(h, w, macht, zaad):
+        """Vloeiende ruis die links en rechts aansluit, gemiddelde 0, spreiding 1."""
+        r = np.random.default_rng(zaad)
+        fy, fx = np.fft.fftfreq(h)[:, None] * h, np.fft.rfftfreq(w)[None] * w
+        f = np.hypot(fx / w * 256, fy / h * 256)
+        f[0, 0] = 1e9
+        a_ = np.fft.irfft2(np.fft.rfft2(r.standard_normal((h, w))) * f ** -macht * (f > 2.2), (h, w))
+        return ((a_ - a_.mean()) / a_.std()).astype(np.float32)
+    x, y, w, h = F.DOEK_PLEK['roze']
+    g, f_ = wolk(h, w, 1.3, 5), wolk(h, w, 1.0, 8)
+    ader = 1 - np.clip(np.abs(wolk(h, w, 1.5, 21)) * 2.2, 0, 1)
+    k = np.clip(.36 + .20 * g + .09 * f_ + .22 * ader * np.clip(g + 1, 0, 1), 0, 1)
+    k = (k * k * (3 - 2 * k))[..., None]
+    licht_, mid, diep_ = [lin(alb(np.array(c) / 255.)) for c in ((250, 219, 205), (236, 195, 180), (209, 153, 140))]
+    t = np.where(k < .5, licht_ + (mid - licht_) * k * 2, mid + (diep_ - mid) * (k * 2 - 1))
+    DET[y:y + h, x:x + w] = t * (1 + .035 * f_[..., None])
+    x, y, w, h = F.DOEK_PLEK['wit']
+    g = wolk(h, w, 1.5, 3)
+    k = np.clip(.30 + .30 * g, 0, 1)[..., None]
+    wit, plooi = lin(alb(np.array((252, 238, 216)) / 255.)), lin(alb(np.array((226, 200, 168)) / 255.))
+    DET[y:y + h, x:x + w] = wit + (plooi - wit) * k * .7
+    x, y, w, h = F.DOEK_PLEK['effen']
+    DET[y:y + h, x:x + w] = 1.
     bewaar(srgb(DET), 'details.png')
