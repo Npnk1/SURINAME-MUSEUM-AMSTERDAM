@@ -326,8 +326,8 @@ def rij(y, h, delen, doel, houd=.45, naad=0., over=56, eigen=.12, draad=.028):
         # smalle donkere kier aan de onderkant, lichte kant bovenaan
         k = np.ones(h, np.float32)
         k[-2:] = 1 - naad
-        k[-3] = 1 - .55 * naad
-        k[0] = 1 - .25 * naad
+        k[-3] = 1 - .7 * naad
+        k[0] = 1 - .3 * naad
         a = a * k[:, None, None]
     if draad:
         # fijne draad van het hout, die door het uitvergroten van de foto verloren ging
@@ -355,19 +355,23 @@ def tussen_naden(u0, u1, va, ha, vb, hb, rand=5):
 huid = [strook(tussen_naden(*q), int((q[1] - q[0]) * 1.25), 24, 40, .95) for q in huid]
 for i in range(21):
     keus = [huid[int(j)] for j in rng.choice(len(huid), 2, replace=False)]
-    rij(i * 24, 24, keus, np.array(GRENEN) * rng.uniform(.93, 1.05) * (1, rng.uniform(.975, 1.01), rng.uniform(.93, 1.04)),
-        .16, .72, eigen=.05)
+    rij(i * 24, 24, keus, np.array(GRENEN) * rng.uniform(.92, 1.05) * (1, rng.uniform(.97, 1.01), rng.uniform(.92, 1.04)),
+        .16, .88, eigen=.05, draad=.045)
+    # kwastjes en spijkers: korte donkere streepjes langs de nerf
+    yy, xx = np.meshgrid(np.arange(24), np.arange(2048), indexing='ij')
+    for _ in range(int(rng.integers(2, 6))):
+        x_, y_, l_ = rng.uniform(20, 2028), rng.uniform(5, 18), rng.uniform(3, 7.5)
+        vlek = np.exp(-((xx - x_) / l_) ** 2 - ((yy - y_ - .06 * (xx - x_)) / 1.25) ** 2) * rng.uniform(.35, .8)
+        T[i * 24:i * 24 + 24] *= 1 - vlek[..., None] * (.85, 1., 1.05)
 T[504:512] = T[496:504]
 
 # brede panelen van kajuit en schotten
-paneel = [[(2222, 1318), (2402, 1318), (2400, 1405), (2268, 1405)], [(1772, 1322), (1862, 1322), (1955, 1496), (1768, 1496)],
-          rechthoek(1010, 1116, 1185, 1190), rechthoek(1250, 1116, 1400, 1195), rechthoek(1376, 1330, 1478, 1518),
-          rechthoek(1376, 1215, 1465, 1312), [(5495, 1345), (5598, 1385), (5590, 1525), (5490, 1478)],
-          [(5450, 1195), (5605, 1218), (5600, 1300), (5450, 1262)], [(5855, 1345), (5932, 1362), (5925, 1530), (5830, 1495)]]
-paneel = [strook(q, max(250, int(1.7 * (max(p[0] for p in q) - min(p[0] for p in q)))), 170, 60, .95) for q in paneel]
+paneel = [rechthoek(2268, 1320, 2400, 1404), rechthoek(1770, 1330, 1860, 1494), rechthoek(1012, 1118, 1184, 1190),
+          rechthoek(1252, 1118, 1400, 1194), rechthoek(1378, 1396, 1476, 1500)]
+paneel = [strook(q, max(260, int(2.4 * (q[1][0] - q[0][0]))), 170, 60, .95) for q in paneel]
 for i in range(3):
-    rij(512 + i * 170, 170, [paneel[j] for j in ((0, 3, 5), (1, 4, 6), (7, 2, 8))[i]],
-        np.array(GRENEN) * (1.02, .985, 1.0)[i], .1, .45, 100, eigen=.03)
+    rij(512 + i * 170, 170, [paneel[j] for j in ((0, 3, 2), (4, 2, 3), (3, 4, 2))[i]],
+        np.array(GRENEN) * (1.02, .985, 1.0)[i], .1, .55, 110, eigen=.03, draad=.035)
 T[1022:1024] = T[1020:1022]
 
 # dekdelen: ceder uit de kiel, warm oranjebruin zoals het gelakte dek
@@ -375,7 +379,7 @@ kielen = [strook(rechthoek(u, 2527, u + 620, 2594), 620, 64, 110) for u in (1960
 zaat = [strook(rechthoek(1290, 2368, 1800, 2440), 510, 64, 110), strook(rechthoek(1110, 2440, 1870, 2512), 760, 64, 110)]
 for i in range(8):
     keus = [kielen[int(j)] for j in rng.choice(6, 3, replace=False)] + ([zaat[i % 2]] if i % 3 == 0 else [])
-    rij(1024 + i * 64, 64, keus, np.array(DEK) * rng.uniform(.93, 1.06), .1, .30, eigen=.10)
+    rij(1024 + i * 64, 64, keus, np.array(DEK) * rng.uniform(.90, 1.07), .1, .42, eigen=.10, draad=.055)
 
 # ceder voor kiel, steven en buitenhuid
 for i, keus in enumerate(([kielen[0], zaat[0], kielen[3]], [zaat[1], kielen[4]], [kielen[5], kielen[1], zaat[0]],
@@ -386,8 +390,8 @@ stijl = [strook(rechthoek(*q), int((q[2] - q[0]) * 1.6), 64, 60, .95)
          for q in ((2258, 1322, 2402, 1351), (1376, 1436, 1470, 1466), (2264, 1360, 2400, 1392))]
 stijl += [np.transpose(strook([(a, v0), (b, v0), (d, v1), (c, v1)], 64, int((v1 - v0) * 1.3), 60, .95), (1, 0, 2))
           for a, b, c, d, v0, v1 in ((6354, 6388, 6349, 6383, 1210, 1525), (6414, 6468, 6404, 6452, 1135, 1545))]
-rij(1792, 64, [stijl[0], stijl[3]], np.array(GRENEN) * 1.0, .1, eigen=.05)
-rij(1856, 64, [stijl[4], stijl[1], stijl[2]], np.array(GRENEN) * 1.05, .1, eigen=.05)
+rij(1792, 64, [stijl[0], stijl[3]], np.array(GRENEN) * 1.0, .1, eigen=.05, draad=.07)
+rij(1856, 64, [stijl[4], stijl[1], stijl[2]], np.array(GRENEN) * 1.05, .1, eigen=.05, draad=.055)
 noot = [np.transpose(strook([(a, v0), (b, v0), (d, v1), (c, v1)], 64, v1 - v0, 90), (1, 0, 2))
         for a, b, c, d, v0, v1 in ((3996, 4060, 3985, 4050, 1610, 1950), (3990, 4056, 3978, 4040, 2060, 2430),
                                    (5050, 5104, 5040, 5100, 1610, 1950), (5030, 5098, 5020, 5088, 2010, 2410))]
@@ -485,7 +489,7 @@ if 'rond' in ALLEEN:
     yy, xx = np.meshgrid(np.arange(64), np.arange(2048), indexing='ij')
     streng = .5 + .5 * np.sin(2 * np.pi * (xx / 34.13 + yy / 40.))
     hout = verf(np.repeat(T[1792:1856], 1, 0), alb((.86, .64, .38)), .2)
-    RND[896:960] = hout * (.30 + .85 * streng ** .7)[..., None]
+    RND[896:960] = hout * (1.06 - .62 * (1 - streng) ** 5)[..., None]
     # doek: rustige stukken van de zakken
     doek = [strook(rechthoek(2885, 2122, 2945, 2182), 260, 128, 22, .95), strook(rechthoek(1070, 1950, 1205, 1984), 380, 128, 26, .95),
             strook(rechthoek(3535, 2098, 3640, 2130), 320, 128, 24, .95)]
@@ -540,9 +544,11 @@ if 'details' in ALLEEN:
             k = np.clip((v_ - .4) / .9, 0, 1)[..., None]
             t = (bruin * (1 - k) + goud * k) * v_[..., None]
         else:
-            zacht = np.maximum(vervaag(L, 46), .004)
-            v_ = np.clip(L / zacht, .3, 1.5) ** .6
-            t = np.array((.082, .0062, .0072)) * v_[..., None]
+            # verf van het boegbeeld: plooien blijven staan, de glans van de lamp voor een deel
+            zacht = np.maximum(vervaag(L, 60), .004)
+            r_ = L / zacht
+            v_ = np.clip(r_, .22, 1.7) ** .9
+            t = np.array((.080, .0060, .0070)) * v_[..., None] + np.array((.075, .050, .050)) * np.clip((r_ - 1.35) / 2.2, 0, 1)[..., None]
         if schaal != 1:
             n = int(round(1 / schaal))
             t = t[:h * n, :w * n]
