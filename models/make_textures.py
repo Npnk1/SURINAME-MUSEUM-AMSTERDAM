@@ -1,0 +1,498 @@
+# Maakt de texturen van het model uit de eigen foto van het museummodel (img/Vigilantie-8400.png).
+# De foto zelf hoort niet in de repository. De uitkomst in models/textures/ wel: daar staan alleen
+# schoongemaakte stukken hout en doek in, zonder mensen, bordje of harde schaduwen.
+#
+# Gebruik (Python van Blender, met numpy en OpenImageIO):
+#   "<Blender>/5.3/python/bin/python.exe" models/make_textures.py [pad naar de foto] [snede] [planken] [rond]
+#
+#   snede.png   de voorvlakken van de snede op hun plek in de foto, opgevuld en gelijkmatig belicht
+#   planken.png naadloze planken (nerf langs U): huid, panelen, dek, ceder, latten, noten en kops hout
+#   rond.png    uitgerolde vaten, masten en boegspriet, touw en doek
+import os
+import sys
+
+import numpy as np
+import OpenImageIO as oiio
+from OpenImageIO import ImageBuf, ImageBufAlgo, ROI
+
+HIER = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HIER)
+import foto_maten as F  # noqa: E402
+
+FOTO = next((a for a in sys.argv[1:] if '.' in a), os.path.join(os.path.dirname(HIER), 'img', 'Vigilantie-8400.png'))
+ALLEEN = [a for a in sys.argv[1:] if '.' not in a] or ['snede', 'planken', 'rond']
+UIT = os.path.join(HIER, 'textures')
+rng = np.random.default_rng(1778)
+
+
+# ------------------------------------------------------------------ hulpen
+def lin(a):
+    return np.where(a > .04045, ((np.maximum(a, 0) + .055) / 1.055) ** 2.4, a / 12.92)
+
+
+def srgb(a):
+    a = np.clip(a, 0, 1)
+    return np.where(a > .0031308, 1.055 * a ** (1 / 2.4) - .055, a * 12.92)
+
+
+def lees(pad):
+    b = ImageBuf(pad)
+    a = b.get_pixels(oiio.FLOAT)
+    return np.ascontiguousarray(a, dtype=np.float32)
+
+
+def bewaar(a, naam, maat=None):
+    a = np.ascontiguousarray(np.clip(a, 0, 1), dtype=np.float32)
+    b = ImageBuf(oiio.ImageSpec(a.shape[1], a.shape[0], a.shape[2], 'float'))
+    b.set_pixels(ROI(), a)
+    if maat:
+        b = ImageBufAlgo.resize(b, filtername='lanczos3', roi=ROI(0, maat[0], 0, maat[1], 0, 1, 0, a.shape[2]))
+    if naam.split('.')[0] not in ALLEEN:
+        return
+    b.write(os.path.join(UIT, naam), 'uint8')
+    print(naam, maat or a.shape[1::-1])
+
+
+def vervaag(a, r, as_=None):
+    """Snelle doosvervaging (drie keer), randen herhaald. a is H x B of H x B x C."""
+    a = a.astype(np.float64)
+    for ax in ((0, 1) if as_ is None else (as_,)):
+        n = int(r)
+        if n < 1:
+            continue
+        n = min(n, a.shape[ax] - 1)
+        for _ in range(3):
+            p = [(0, 0)] * a.ndim
+            p[ax] = (n + 1, n)
+            c = np.cumsum(np.pad(a, p, mode='edge'), axis=ax)
+            hi = np.take(c, range(2 * n + 1, c.shape[ax]), axis=ax)
+            lo = np.take(c, range(0, c.shape[ax] - 2 * n - 1), axis=ax)
+            a = (hi - lo) / (2 * n + 1)
+    return a.astype(np.float32)
+
+
+def vul(poly, x0, y0, w, h):
+    """Veelhoek als masker (even-oneven) in het venster x0,y0,w,h."""
+    m = np.zeros((h, w), bool)
+    p = np.array(poly, float) - (x0, y0)
+    q = np.roll(p, -1, axis=0)
+    for r in range(h):
+        y = r + .5
+        k = (p[:, 1] <= y) != (q[:, 1] <= y)
+        if not k.any():
+            continue
+        xs = np.sort(p[k, 0] + (y - p[k, 1]) * (q[k, 0] - p[k, 0]) / (q[k, 1] - p[k, 1]))
+        for a, b in zip(xs[::2], xs[1::2]):
+            a, b = max(int(np.ceil(a - .5)), 0), min(int(np.floor(b - .5)) + 1, w)
+            if b > a:
+                m[r, a:b] = True
+    return m
+
+
+def rek(m, n):
+    for _ in range(n):
+        g = m.copy()
+        g[1:] |= m[:-1]
+        g[:-1] |= m[1:]
+        g[:, 1:] |= m[:, :-1]
+        g[:, :-1] |= m[:, 1:]
+        m = g
+    return m
+
+
+def krimp(m, n):
+    return ~rek(~m, n)
+
+
+def monster(a, u, v):
+    """Bilineair monster van a op beeldpunten u, v."""
+    h, w = a.shape[:2]
+    u, v = np.clip(u - .5, 0, w - 1.001), np.clip(v - .5, 0, h - 1.001)
+    i, j = u.astype(int), v.astype(int)
+    fu, fv = (u - i)[..., None], (v - j)[..., None]
+    return ((a[j, i] * (1 - fu) + a[j, i + 1] * fu) * (1 - fv) + (a[j + 1, i] * (1 - fu) + a[j + 1, i + 1] * fu) * fv)
+
+
+def recht(a, vier, w, h):
+    """Trekt een vierhoek (lb, rb, ro, lo) recht tot w x h."""
+    s, t = np.meshgrid((np.arange(w) + .5) / w, (np.arange(h) + .5) / h)
+    lb, rb, ro, lo = [np.array(p, float) for p in vier]
+    p = ((1 - s)[..., None] * (1 - t)[..., None] * lb + s[..., None] * (1 - t)[..., None] * rb
+         + s[..., None] * t[..., None] * ro + (1 - s)[..., None] * t[..., None] * lo)
+    return monster(a, p[..., 0], p[..., 1]).astype(np.float32)
+
+
+def rechthoek(u0, v0, u1, v1):
+    return [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
+
+
+def helder(a):
+    return a[..., 0] * .2126 + a[..., 1] * .7152 + a[..., 2] * .0722
+
+
+def egaliseer(a, r, sterk=1., as_=None):
+    """Haalt trage verschillen in helderheid weg (de ingebakken lamp), de nerf blijft staan."""
+    L = np.maximum(helder(a), 1e-4)
+    zacht = vervaag(L, r, as_)
+    return a * ((np.median(zacht) / zacht) ** sterk)[..., None]
+
+
+def naadloos(delen, lengte=2048, over=56, draai=True):
+    """Rijgt stroken (h x w x 3) met overvloeiing aaneen tot een lus van de gevraagde lengte."""
+    h = delen[0].shape[0]
+    uit = np.zeros((h, lengte, 3), np.float32)
+    gewicht = np.zeros(lengte, np.float32)
+    x, vorige = 0, -1
+    while x < lengte:
+        i = int(rng.integers(len(delen)))
+        if len(delen) > 1 and i == vorige:
+            i = (i + 1) % len(delen)
+        vorige = i
+        d = delen[i]
+        if draai and rng.random() < .5:
+            d = d[:, ::-1]
+        w = d.shape[1]
+        if lengte - x < w * 1.45:
+            # het laatste stuk sluit aan op het begin
+            w = min(w, lengte - x + over)
+            d = d[:, :w]
+            klaar = True
+        else:
+            klaar = False
+        g = np.ones(w, np.float32)
+        r = np.linspace(0, 1, over + 2)[1:-1]
+        r = r * r * (3 - 2 * r)
+        g[:over] = np.minimum(g[:over], r)
+        g[-over:] = np.minimum(g[-over:], r[::-1])
+        idx = (np.arange(x - over // 2, x - over // 2 + w)) % lengte
+        uit[:, idx] += d * g[None, :, None]
+        gewicht[idx] += g
+        x += w - over
+        if klaar and x >= lengte - over:
+            break
+    return uit / np.maximum(gewicht, 1e-3)[None, :, None]
+
+
+def toon(a, houd):
+    """Laat alleen verschil in helderheid staan, en een deel (houd) van het verschil in kleur."""
+    g = a.mean(axis=(0, 1))
+    grijs = helder(a)[..., None] * g / helder(g[None, None])[0, 0]
+    return grijs * (1 - houd) + a * houd
+
+
+def verf(a, doel, houd=.35):
+    """Brengt de gemiddelde kleur naar het doel (sRGB), houdt een deel van het eigen verschil."""
+    g = np.exp(np.log(np.maximum(a, 1e-4)).mean(axis=(0, 1)))
+    d = lin(np.array(doel, np.float32))
+    return a * (d / g) ** (1 - houd)
+
+
+# ------------------------------------------------------------------ foto
+P = lees(FOTO)
+alfa = P[..., 3] if P.shape[2] > 3 else np.ones(P.shape[:2], np.float32)
+P = lin(P[..., :3]).astype(np.float32)
+os.makedirs(UIT, exist_ok=True)
+# De telefoon drukt felle kleuren samen (lichtgeel hout in de spot, roodbruin in de schaduw). Volgens
+# foto = 1 - exp(-licht) is dat goed terug te rekenen. E0 is het licht op de voorkant van het schip.
+# Het model wordt met dezelfde kromme weergegeven, in Blender en in de browser.
+E0 = 2.1
+geen_hout = (P[..., 2] > .42 * P[..., 0]) & (P.max(-1) > .10)          # doek, achtergrond, grijs
+P = -np.log1p(-.985 * np.minimum(P, 1)) / E0
+
+
+def alb(c, licht=E0):
+    """Houtkleur (sRGB) bij een kleur zoals die in de foto te zien is."""
+    return srgb(-np.log1p(-.985 * lin(np.array(c, np.float64))) / licht)
+
+
+
+# ------------------------------------------------------------------ 1. de snede
+if 'snede' in ALLEEN:
+    S_U0, S_V0, S_U1, S_V1 = 280, 740, 7600, 2620        # venster in de foto
+    S_MAAT = (4096, 1052)
+
+
+    def kloon(a, doel, du, dv, zacht=9):
+        """Vervangt een vlek door hout van (du, dv) verderop, op helderheid aangesloten."""
+        p = np.array(doel)
+        x0, y0 = (p.min(axis=0) - 3 * zacht).astype(int)
+        x1, y1 = (p.max(axis=0) + 3 * zacht).astype(int)
+        m = vul(doel, x0, y0, x1 - x0, y1 - y0)
+        g = vervaag(rek(m, zacht // 2).astype(np.float32), zacht // 2)[..., None]
+        bron = a[y0 + dv:y1 + dv, x0 + du:x1 + du].copy()
+        hier = a[y0:y1, x0:x1]
+        ring = rek(m, 2 * zacht) & ~rek(m, zacht)
+        if ring.any():
+            f = np.median(hier[ring], axis=0) / np.maximum(np.median(bron[ring], axis=0), 1e-4)
+            bron *= np.clip(f, .6, 1.7)
+        a[y0:y1, x0:x1] = hier * (1 - g) + bron * g
+
+
+    S = P.copy()
+    # Vlekken in de voorvlakken: leeuw, mastvoet met slagschaduw, gekanteld vat en zijn schaduw.
+    kloon(S, [(7262, 1195), (7300, 1175), (7420, 1180), (7570, 1100), (7560, 1200), (7500, 1262), (7470, 1300),
+              (7440, 1345), (7420, 1400), (7380, 1428), (7335, 1474), (7320, 1502), (7270, 1500), (7235, 1480),
+              (7222, 1440), (7240, 1415), (7285, 1380), (7290, 1340), (7270, 1300)], -170, 300, 14)
+    kloon(S, [(7540, 1150), (7470, 1330), (7400, 1400), (7380, 1300), (7420, 1190)], -210, 380, 14)
+    kloon(S, [(6040, 2400), (6225, 2400), (6225, 2480), (6212, 2520), (6190, 2536), (6150, 2520), (6090, 2475),
+              (6045, 2440)], 215, -26, 10)
+    kloon(S, [(1440, 2200), (1580, 2200), (1590, 2270), (1575, 2290), (1540, 2300), (1490, 2302), (1455, 2282),
+              (1440, 2250)], 130, 45, 8)
+    kloon(S, [(1380, 2205), (1425, 2205), (1425, 2234), (1380, 2234)], 60, 24, 5)
+    kloon(S, [(1890, 2470), (1915, 2470), (1915, 2520), (1890, 2520)], -60, 0, 6)
+
+    # Werk verder op de maat van de textuur. Dat is ruim genoeg en veel sneller.
+    def klein(a):
+        a = np.ascontiguousarray(a, dtype=np.float32)
+        b = ImageBuf(oiio.ImageSpec(a.shape[1], a.shape[0], a.shape[2], 'float'))
+        b.set_pixels(ROI(), a)
+        b = ImageBufAlgo.resize(b, filtername='lanczos3', roi=ROI(0, S_MAAT[0], 0, S_MAAT[1], 0, 1, 0, a.shape[2]))
+        return np.maximum(b.get_pixels(oiio.FLOAT).copy(), 0)
+
+
+    BB, HH = S_MAAT
+    SU, SV = BB / (S_U1 - S_U0), HH / (S_V1 - S_V0)
+    raam = S[S_V0:S_V1, S_U0:S_U1]
+    vlak = klein(raam)
+    wit = (raam[..., 2] > .30 * raam[..., 0]) & (raam.max(-1) > .05)        # doek, achtergrond en lijmresten
+    deel = klein(((alfa[S_V0:S_V1, S_U0:S_U1] > .98) & ~wit).astype(np.float32)[..., None])[..., 0] > .97
+    geldig = np.zeros((HH, BB), bool)
+
+
+    def veelhoek(poly, rand=4):
+        p = [((u - S_U0) * SU, (v - S_V0) * SV) for u, v in poly]
+        q = np.array(p)
+        x0, y0 = np.maximum(np.floor(q.min(axis=0)).astype(int) - 2, 0)
+        x1, y1 = np.minimum(np.ceil(q.max(axis=0)).astype(int) + 2, (BB, HH))
+        geldig[y0:y1, x0:x1] |= krimp(vul(p, x0, y0, x1 - x0, y1 - y0), max(1, round(rand * SU)))
+
+
+    for y0_, y1_, soort_, poly_ in F.PLATEN.values():
+        dun = min(np.ptp(np.array(poly_)[:, 0]), np.ptp(np.array(poly_)[:, 1]))
+        veelhoek(poly_, 5 if dun > 60 else 1)
+    veelhoek(F.LAT_BOVEN + F.LAT_ONDER[::-1], 2)
+    for u0_, u1_ in F.BLOKJES:
+        veelhoek(rechthoek(u0_, F.tussen(F.BLOK_BOVEN, u0_), u1_, F.tussen(F.BLOK_ONDER, u0_)), 4)
+    for stukken in list(F.DEKRANDEN.values()) + [[F.BRITS_ACHTER, F.BRITS_BOEG]]:
+        for boven, onder in stukken:
+            veelhoek(boven + onder[::-1], 3)
+    for stukken in F.BALKEN.values():
+        for u0_, u1_, v0_, v1_ in stukken:
+            veelhoek(rechthoek(u0_, v0_, u1_, v1_), 5)
+    for ulb, urb, ulo, uro, vb, vo, _ in F.STIJLEN:
+        veelhoek([(ulb, vb), (urb, vb), (uro, vo), (ulo, vo)], 4)
+    for poly_ in F.ZIJKANTEN:
+        veelhoek(poly_, 2)
+    geldig &= krimp(deel, 3)
+
+    # De lamp in de foto is links en midden feller dan rechts. Haal dat verloop weg.
+    band = vlak[round((2530 - S_V0) * SV):round((2592 - S_V0) * SV)]
+    L = vervaag(np.median(helder(band), axis=0), 130, 0)
+    u_as = np.arange(BB) / SU + S_U0
+    kiel = (u_as > 1100) & (u_as < 5950)
+    stand = np.interp(u_as, u_as[kiel], L[kiel])
+    stand = vervaag(stand / np.median(stand[kiel]), 160, 0)
+    vlak /= np.clip(stand, .6, 1.5)[None, :, None] ** .75
+
+    # Vul alles buiten de vlakken met de dichtstbijzijnde houtkleur, zodat randen nooit wit of zwart worden.
+    gew = geldig.astype(np.float32)
+    kleur = vlak * gew[..., None]
+    gevuld = kleur.copy()
+    klaar = geldig.copy()
+    for r in (1, 2, 4, 8, 16, 40):
+        g, k = vervaag(gew, r), vervaag(kleur, r)
+        nieuw = (~klaar) & (g > .004)
+        gevuld[nieuw] = (k / np.maximum(g, 1e-6)[..., None])[nieuw]
+        klaar |= nieuw
+    gevuld[~klaar] = np.median(vlak[geldig], axis=0)
+    bewaar(srgb(gevuld), 'snede.png')
+
+
+# ------------------------------------------------------------------ 2. planken
+T = np.zeros((2048, 2048, 3), np.float32)
+GRENEN, DEK, CEDER = alb((.945, .73, .44), 2.5), alb((.80, .54, .305)), alb((.735, .455, .245))
+NOTEN = alb((.335, .205, .14))
+
+
+def strook(vier, w, h, r=70, sterk=.85):
+    return egaliseer(recht(P, vier, w, h), r, sterk)
+
+
+def rij(y, h, delen, doel, houd=.45, naad=0., over=56, eigen=.12, draad=.028):
+    delen = [verf(d, doel, eigen) for d in delen]
+    a = toon(verf(naadloos(delen, over=min(over, min(d.shape[1] for d in delen) // 3)), doel, houd), .35)
+    if naad:
+        # smalle donkere kier aan de onderkant, lichte kant bovenaan
+        k = np.ones(h, np.float32)
+        k[-2:] = 1 - naad
+        k[-3] = 1 - .55 * naad
+        k[0] = 1 - .25 * naad
+        a = a * k[:, None, None]
+    if draad:
+        # fijne draad van het hout, die door het uitvergroten van de foto verloren ging
+        g = rng.normal(size=(h, 2048)).astype(np.float32)
+        g = np.concatenate([g, g, g], 1)
+        g = (vervaag(g, 26, 1) * 6 + vervaag(g, 7, 1))[:, 2048:4096]
+        a = a * np.exp(draad * g / g.std())[..., None]
+    T[y:y + h] = a
+
+
+# schone stroken tussen de figuren: verschansing van de kuil en van de bak, telkens tussen twee naden in
+# (u0, u1, naad boven en helling, naad onder en helling)
+huid = [(3642, 3795, 1103, -.015, 1129, -.015), (3642, 3790, 1129, -.015, 1155, -.0175), (4052, 4205, 1095, -.015, 1121, -.0175),
+        (4052, 4205, 1121, -.0175, 1148, -.025), (4292, 4440, 1091, 0, 1118, 0), (4292, 4440, 1118, 0, 1144, 0),
+        (4772, 4955, 1093.5, .0175, 1120.5, .01), (4812, 4955, 1120.5, .01, 1147.5, .015), (4592, 4690, 1170.5, -.02, 1197, -.0275),
+        (6600, 6955, 938, -.0225, 969.5, -.0225), (6512, 6955, 969.5, -.0225, 1006, -.015), (6620, 6955, 1006, -.015, 1042.5, -.0075),
+        (5872, 6045, 1017, -.0175, 1047, -.0125)]
+
+
+def tussen_naden(u0, u1, va, ha, vb, hb, rand=5):
+    w = (u1 - u0) / 2
+    return [(u0, va - ha * w + rand), (u1, va + ha * w + rand), (u1, vb + hb * w - rand), (u0, vb - hb * w - rand)]
+
+
+huid = [strook(tussen_naden(*q), int((q[1] - q[0]) * 1.25), 24, 40, .95) for q in huid]
+for i in range(21):
+    keus = [huid[int(j)] for j in rng.choice(len(huid), 2, replace=False)]
+    rij(i * 24, 24, keus, np.array(GRENEN) * rng.uniform(.93, 1.05) * (1, rng.uniform(.975, 1.01), rng.uniform(.93, 1.04)),
+        .16, .72, eigen=.05)
+T[504:512] = T[496:504]
+
+# brede panelen van kajuit en schotten
+paneel = [[(2222, 1318), (2402, 1318), (2400, 1405), (2268, 1405)], [(1772, 1322), (1862, 1322), (1955, 1496), (1768, 1496)],
+          rechthoek(1010, 1116, 1185, 1190), rechthoek(1250, 1116, 1400, 1195), rechthoek(1376, 1330, 1478, 1518),
+          rechthoek(1376, 1215, 1465, 1312), [(5495, 1345), (5598, 1385), (5590, 1525), (5490, 1478)],
+          [(5450, 1195), (5605, 1218), (5600, 1300), (5450, 1262)], [(5855, 1345), (5932, 1362), (5925, 1530), (5830, 1495)]]
+paneel = [strook(q, max(250, int(1.7 * (max(p[0] for p in q) - min(p[0] for p in q)))), 170, 60, .95) for q in paneel]
+for i in range(3):
+    rij(512 + i * 170, 170, [paneel[j] for j in ((0, 3, 5), (1, 4, 6), (7, 2, 8))[i]],
+        np.array(GRENEN) * (1.02, .985, 1.0)[i], .1, .45, 100, eigen=.03)
+T[1022:1024] = T[1020:1022]
+
+# dekdelen: ceder uit de kiel, warm oranjebruin zoals het gelakte dek
+kielen = [strook(rechthoek(u, 2527, u + 620, 2594), 620, 64, 110) for u in (1960, 2540, 2680, 3900, 4340, 4950)]
+zaat = [strook(rechthoek(1290, 2368, 1800, 2440), 510, 64, 110), strook(rechthoek(1110, 2440, 1870, 2512), 760, 64, 110)]
+for i in range(8):
+    keus = [kielen[int(j)] for j in rng.choice(6, 3, replace=False)] + ([zaat[i % 2]] if i % 3 == 0 else [])
+    rij(1024 + i * 64, 64, keus, np.array(DEK) * rng.uniform(.93, 1.06), .1, .30, eigen=.10)
+
+# ceder voor kiel, steven en buitenhuid
+for i, keus in enumerate(([kielen[0], zaat[0], kielen[3]], [zaat[1], kielen[4]], [kielen[5], kielen[1], zaat[0]],
+                          [zaat[0], zaat[1], kielen[2]])):
+    rij(1536 + i * 64, 64, keus, np.array(CEDER) * (1.06, .93, 1.0, .84)[i], .1, .22, eigen=.2)
+# latten en balken van grenen, langs de nerf
+stijl = [strook(rechthoek(*q), int((q[2] - q[0]) * 1.6), 64, 60, .95)
+         for q in ((2258, 1322, 2402, 1351), (1376, 1436, 1470, 1466), (2264, 1360, 2400, 1392))]
+stijl += [np.transpose(strook([(a, v0), (b, v0), (d, v1), (c, v1)], 64, int((v1 - v0) * 1.3), 60, .95), (1, 0, 2))
+          for a, b, c, d, v0, v1 in ((6354, 6388, 6349, 6383, 1210, 1525), (6414, 6468, 6404, 6452, 1135, 1545))]
+rij(1792, 64, [stijl[0], stijl[3]], np.array(GRENEN) * 1.0, .1, eigen=.05)
+rij(1856, 64, [stijl[4], stijl[1], stijl[2]], np.array(GRENEN) * 1.05, .1, eigen=.05)
+noot = [np.transpose(strook([(a, v0), (b, v0), (d, v1), (c, v1)], 64, v1 - v0, 90), (1, 0, 2))
+        for a, b, c, d, v0, v1 in ((3996, 4060, 3985, 4050, 1610, 1950), (3990, 4056, 3978, 4040, 2060, 2430),
+                                   (5050, 5104, 5040, 5100, 1610, 1950), (5030, 5098, 5020, 5088, 2010, 2410))]
+rij(1920, 64, noot, NOTEN, .35)
+# kops hout: balkkoppen en blokjes, acht vakken van 256
+kops = [(3614, 1593, 3657, 1628), (3830, 1597, 3871, 1635), (4707, 1599, 4744, 1636), (2672, 1595, 2713, 1631),
+        (1022, 1582, 1057, 1617), (2658, 1988, 2700, 2025), (4230, 2463, 4278, 2506), (4336, 2463, 4386, 2506)]
+for i, q in enumerate(kops):
+    T[1984:2048, i * 256:(i + 1) * 256] = verf(egaliseer(recht(P, rechthoek(*q), 256, 64), 30, .6),
+                                               np.array(GRENEN) * 1.03, .4)
+bewaar(srgb(T), 'planken.png')
+
+
+# ------------------------------------------------------------------ 3. ronde delen
+if 'rond' in ALLEEN:
+    RND = np.zeros((1152, 2048, 3), np.float32)
+
+
+    def rol(u0, v0, u1, v1, straal, kop, w, h, boog=45., macht=2.0):
+        """Rolt het voorste kwart van een vat of mast uit: U langs de as, V over -45..45 graden."""
+        s, t = np.meshgrid((np.arange(w) + .5) / w, (np.arange(h) + .5) / h)
+        r = kop + (straal - kop) * (1 - np.abs(2 * s - 1) ** macht)
+        a = np.radians((2 * t - 1) * boog)
+        d = np.array((u1 - u0, v1 - v0), float)
+        d /= np.linalg.norm(d)
+        n = np.array((-d[1], d[0]))
+        if n[1] < 0:
+            n = -n
+        x = u0 + (u1 - u0) * s + n[0] * r * np.sin(a)
+        y = v0 + (v1 - v0) * s + n[1] * r * np.sin(a)
+        return monster(P, x, y).astype(np.float32)
+
+
+    def matteer(a, r_as, r_om, doel=None, kracht=1.):
+        """Haalt lakglans en vormschaduw uit een uitgerold stuk: alleen nerf en houtkleur blijven over."""
+        L = np.maximum(helder(a), 1e-4)
+        zacht = np.exp(vervaag(vervaag(np.log(L), r_as, 1), r_om, 0))
+        vlakL = L / zacht
+        # kleur als functie van de helderheid, geleerd van de punten zonder glans
+        verz = (a.max(-1) - a.min(-1)) / np.maximum(a.max(-1), 1e-4)
+        mat = verz > np.quantile(verz, .45)
+        logL = np.log(vlakL)
+        uit = np.empty_like(a)
+        for c in range(3):
+            y = np.log(np.maximum(a[..., c], 1e-4) / zacht)
+            A = np.stack([logL[mat], np.ones(mat.sum())], 1)
+            k, b = np.linalg.lstsq(A, y[mat], rcond=None)[0]
+            uit[..., c] = np.exp(kracht * np.clip(k, .7, 1.6) * np.where(logL > 0, .5 * np.tanh(logL / .5), np.maximum(logL, -1.7)) + b)
+        # terug naar het niveau van het matte hout
+        niveau = np.median(L[mat])
+        uit *= niveau
+        if doel is not None:
+            uit = verf(uit, doel, .55)
+        return uit.astype(np.float32)
+
+
+    VAT_TEGEL = ['A1', 'A2', 'A3', 'A4', 'L1', 'L2', 'L3', 'L4', 'B2', 'C1', 'C2', 'C3', 'C4', 'D1', 'D2', 'D3', 'D4', 'D5',
+                 'F1', 'F3', 'G1', 'G2', 'G3', 'G4', 'H1', 'H2', 'H3', 'S3', 'S5', 'B1', 'F2', 'E1']
+    # vaten met een schaduw of zak ervoor lenen de nerf van een vrij vat, gespiegeld en iets anders van kleur
+    LEEN = {'L4': ('L1', (.96, .92, .90)), 'C1': ('D1', (1, .98, .95)), 'C2': ('L1', (1.05, 1.06, 1.05)),
+            'C3': ('D3', (.98, .98, .95)), 'C4': ('A1', (1.04, 1.05, 1.02)), 'D2': ('D1', (.90, .76, .74)),
+            'D5': ('G4', (.88, .74, .72)), 'F1': ('B2', (.92, .82, .78)), 'F3': ('G2', (1.05, 1.04, 1.0)),
+            'G1': ('A4', (.98, .96, .92)), 'H1': ('G4', (.98, .94, .90)), 'B1': ('L2', (1.02, 1.0, .96)),
+            'F2': ('G3', (.90, .80, .76)), 'E1': ('H3', (.90, .78, .74))}
+    for i, n in enumerate(VAT_TEGEL):
+        bron, tint = LEEN.get(n, (n, (1, 1, 1)))
+        u0_, v0_, u1_, v1_, rb, rk = F.VATEN[bron][:6]
+        tegel = matteer(rol(u0_ + 3, v0_, u1_ - 3, v1_, rb * .97, rk * .97, 256, 128), 46, 13, alb((.60, .335, .145)), 1.25)
+        if n in LEEN:
+            tegel = tegel[::-1, ::-1] * np.array(tint, np.float32)
+        x, y = (i % 8) * 256, (i // 8) * 128
+        RND[y:y + 128, x:x + 256] = tegel
+    # grote mast, fokkemast en boegspriet, tussen de kragen door opgevuld
+    for i, (u0_, v0_, u1_, v1_, ra, gaten) in enumerate((
+            (3436, 2440, 3438, 440, 68, ((1550, 1690), (1925, 2075))),
+            (6124, 2440, 6152, 470, 65, ((1062, 1190), (1508, 1665), (1890, 2030))),
+            (6512, 1505, 8052, 250, 56, ()))):
+        a = rol(u0_, v0_, u1_, v1_, ra, ra, 2048, 128, 45.)
+        for g0, g1 in gaten:
+            # x loopt van onder naar boven. Neem het stuk erboven gespiegeld over, met zachte randen.
+            x0, x1 = int((v0_ - g1) / (v0_ - v1_) * 2048), int((v0_ - g0) / (v0_ - v1_) * 2048)
+            n, z = x1 - x0, 24
+            stuk = a[:, x1:x1 + n + 2 * z][:, ::-1]
+            w = np.clip(np.minimum(np.arange(n + 2 * z), np.arange(n + 2 * z)[::-1]) / z, 0, 1)[None, :, None]
+            doel_ = a[:, x0 - z:x1 + z]
+            f = np.median(np.concatenate([a[:, x0 - 3 * z:x0 - z], a[:, x1 + z:x1 + 3 * z]], 1), axis=(0, 1)) / np.median(stuk, axis=(0, 1))
+            a[:, x0 - z:x1 + z] = doel_ * (1 - w) + stuk * f * w
+        if i == 2:
+            # verder naar buiten vangt de boegspriet hard licht: neem daar de gave nerf van onderen gespiegeld
+            w = np.clip((np.arange(2048) - 840) / 120, 0, 1)[None, :, None]
+            spiegel = np.concatenate([a[:, :900], a[:, 899::-1], a[:, :900]], 1)[:, :2048]
+            a = a * (1 - w) + spiegel * w
+        RND[512 + 128 * i:640 + 128 * i] = matteer(a, 60, 40, alb(((.68, .37, .19), (.73, .42, .22), (.62, .32, .165))[i]))
+    # touwkraag (schuine strengen), gevlochten uit het lichte hout van de foto
+    yy, xx = np.meshgrid(np.arange(64), np.arange(2048), indexing='ij')
+    streng = .5 + .5 * np.sin(2 * np.pi * (xx / 34.13 + yy / 40.))
+    hout = verf(np.repeat(T[1792:1856], 1, 0), alb((.86, .64, .38)), .2)
+    RND[896:960] = hout * (.30 + .85 * streng ** .7)[..., None]
+    # doek: rustige stukken van de zakken
+    doek = [strook(rechthoek(2885, 2122, 2945, 2182), 260, 128, 22, .95), strook(rechthoek(1070, 1950, 1205, 1984), 380, 128, 26, .95),
+            strook(rechthoek(3535, 2098, 3640, 2130), 320, 128, 24, .95)]
+    doek = [verf(d, alb((.90, .875, .82)), 0) for d in doek]
+    doek = naadloos(doek, over=100)
+    gem = doek.mean(axis=(0, 1))
+    RND[960:1088] = verf(gem + (doek - gem) * .4, alb((.90, .875, .82)), 0)
+    # koppen van vaten: donker hout, dwars op de as
+    kop_ = strook(rechthoek(1330, 2078, 1352, 2150), 200, 64, 40, .9)
+    RND[1088:1152] = verf(naadloos([np.concatenate([kop_[24:56], kop_[55:23:-1]], 0)], over=60), alb((.36, .19, .115)), .1)
+    bewaar(srgb(RND), 'rond.png')
