@@ -3,11 +3,12 @@
 # schoongemaakte stukken hout en doek in, zonder mensen, bordje of harde schaduwen.
 #
 # Gebruik (Python van Blender, met numpy en OpenImageIO):
-#   "<Blender>/5.3/python/bin/python.exe" models/make_textures.py [pad naar de foto] [snede] [planken] [rond]
+#   "<Blender>/5.3/python/bin/python.exe" models/make_textures.py [pad naar de foto] [snede] [planken] [rond] [details]
 #
 #   snede.png   de voorvlakken van de snede op hun plek in de foto, opgevuld en gelijkmatig belicht
 #   planken.png naadloze planken (nerf langs U): huid, panelen, dek, ceder, latten, noten en kops hout
 #   rond.png    uitgerolde vaten, masten en boegspriet, touw en doek
+#   details.png de koppen van de zakken en het boegbeeld, elk op hun eigen plek uit de foto
 import os
 import sys
 
@@ -20,7 +21,7 @@ sys.path.insert(0, HIER)
 import foto_maten as F  # noqa: E402
 
 FOTO = next((a for a in sys.argv[1:] if '.' in a), os.path.join(os.path.dirname(HIER), 'img', 'Vigilantie-8400.png'))
-ALLEEN = [a for a in sys.argv[1:] if '.' not in a] or ['snede', 'planken', 'rond']
+ALLEEN = [a for a in sys.argv[1:] if '.' not in a] or ['snede', 'planken', 'rond', 'details']
 UIT = os.path.join(HIER, 'textures')
 rng = np.random.default_rng(1778)
 
@@ -496,3 +497,55 @@ if 'rond' in ALLEEN:
     kop_ = strook(rechthoek(1330, 2078, 1352, 2150), 200, 64, 40, .9)
     RND[1088:1152] = verf(naadloos([np.concatenate([kop_[24:56], kop_[55:23:-1]], 0)], over=60), alb((.36, .19, .115)), .1)
     bewaar(srgb(RND), 'rond.png')
+
+
+# ------------------------------------------------------------------ 4. zakken en boegbeeld
+def vul_aan(a, m):
+    """Zet de kleur aan de rand van het masker naar buiten door, zodat er nooit achtergrond in de rand komt."""
+    uit, bekend = a * m[..., None], m.astype(np.float32)
+    for r in (1, 2, 3, 5, 8, 14, 24, 40):
+        t, g = vervaag(uit, r), vervaag(bekend, r)
+        nieuw = (bekend < .5) & (g > 1e-3)
+        uit[nieuw] = (t / np.maximum(g, 1e-6)[..., None])[nieuw]
+        bekend[nieuw] = 1.
+    return uit
+
+
+if 'details' in ALLEEN:
+    DET = np.zeros((F.DETAILS_H, F.DETAILS_B, 3), np.float32) + lin(alb((.80, .76, .68)))
+    for naam, (u0_, v0_, u1_, v1_, schaal) in F.DETAILS.items():
+        x, y, w, h = F.DETAILS_PLEK[naam]
+        W_, H_ = u1_ - u0_, v1_ - v0_
+        stuk = P[v0_:v1_, u0_:u1_].astype(np.float32)
+        if naam.startswith('zak_'):
+            z = {**F.ZAKKEN, **F.DOEKEN}[naam[4:]]
+            omtrek = z.get('omtrek') or z['boven'] + z['onder'][::-1]
+        else:
+            omtrek = {'manen': F.LEEUW_MANEN, 'lijf': F.LEEUW_LIJF}[naam]
+        m = krimp(vul(omtrek, u0_, v0_, W_, H_), 3 if naam != 'manen' else 2)
+        stuk = vul_aan(stuk, m)
+        # zoals de foto het laat zien: wit doek is bijna uitgebeten, dus niet verder terugrekenen
+        L = 1 - np.exp(-E0 * np.maximum(helder(stuk), 1e-3))
+        if naam.startswith('zak_'):
+            # linnen: alleen de plooien blijven over, niet de lamp van het museum
+            zacht = vervaag(L ** 3, 17) ** (1 / 3)
+            v_ = np.clip(L / zacht, .10, 1.06) ** .85
+            wit, plooi = lin(alb((.945, .915, .82))), lin(alb((.94, .85, .69)))
+            k = np.clip((v_ - .2) / .7, 0, 1)[..., None]
+            t = (plooi * (1 - k) + wit * k) * v_[..., None]
+        elif naam == 'manen':
+            zacht = np.maximum(vervaag(L, 30), .06)
+            v_ = np.clip(L / zacht, .12, 2.) ** .9
+            goud, bruin = lin(alb((.84, .69, .39))), lin(alb((.80, .56, .22)))
+            k = np.clip((v_ - .4) / .9, 0, 1)[..., None]
+            t = (bruin * (1 - k) + goud * k) * v_[..., None]
+        else:
+            zacht = np.maximum(vervaag(L, 46), .004)
+            v_ = np.clip(L / zacht, .3, 1.5) ** .6
+            t = np.array((.082, .0062, .0072)) * v_[..., None]
+        if schaal != 1:
+            n = int(round(1 / schaal))
+            t = t[:h * n, :w * n]
+            t = np.pad(t, ((0, h * n - t.shape[0]), (0, w * n - t.shape[1]), (0, 0)), mode='edge').reshape(h, n, w, n, 3).mean((1, 3))
+        DET[y:y + h, x:x + w] = t[:h, :w]
+    bewaar(srgb(DET), 'details.png')
