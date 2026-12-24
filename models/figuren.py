@@ -23,7 +23,7 @@ SOORT = {
     'man': dict(gender=1., age=.5, muscle=.64, weight=.40, proportions=.66, race=AFRIKA),
     'vrouw': dict(gender=0., age=.46, muscle=.55, weight=.43, proportions=.70, cupsize=.34, firmness=.75, race=AFRIKA),
     'zitter': dict(gender=1., age=.52, muscle=.66, weight=.46, proportions=.62, race=AFRIKA),
-    'ligger': dict(gender=1., age=.5, muscle=.74, weight=.46, proportions=.62, race=AFRIKA),
+    'ligger': dict(gender=1., age=.5, muscle=.92, weight=.44, proportions=.62, race=AFRIKA),
     'kind': dict(gender=1., age=.17, muscle=.50, weight=.40, proportions=.5, race=AFRIKA),
     'bemanning': dict(gender=1., age=.52, muscle=.58, weight=.46, proportions=.60, race=EUROPA),
 }
@@ -457,7 +457,7 @@ def buig_punten(L, v, W, R, pos, s):
 
 # ------------------------------------------------------------------ verf
 HUID, HUID_DIEP, HUID_LICHT = alb(74, 39, 25), alb(42, 17, 8), alb(112, 72, 56)
-KROES, KROES_LICHT = alb(22, 17, 14), alb(46, 39, 35)
+KROES, KROES_LICHT = alb(13, 10, 9), alb(30, 25, 22)
 BLANK, BLANK_DIEP, BLANK_ROOD = alb(249, 230, 218), alb(196, 150, 130), alb(212, 142, 130)
 HAAR, HAAR_LICHT, ZWART, ZWART_LICHT = alb(58, 32, 28), alb(112, 74, 66), alb(30, 23, 23), alb(74, 62, 60)
 HEMD, HEMD_DIEP = alb(240, 230, 213), alb(122, 98, 76)
@@ -503,10 +503,10 @@ class Schillen:
     """Verzamelt de lagen van een figuur: punten, vlakken, kleur per punt, soort verf en hoeveel detail blijft."""
 
     def __init__(s):
-        s.v, s.f, s.k, s.m, s.d, s.n = [], [], [], [], [], 0
+        s.v, s.f, s.k, s.m, s.d, s.q, s.n = [], [], [], [], [], [], 0
         s.vast = []                       # (punten, vlakken, uv per hoek, kleur per punt): blijft zoals het is
 
-    def voeg(s, v, f, kl, soort, detail):
+    def voeg(s, v, f, kl, soort, detail, aantal=0):
         v = np.asarray(v, float)
         f = np.asarray(f, int)
         if f.shape[1] == 3:
@@ -516,6 +516,7 @@ class Schillen:
         s.k.append(np.broadcast_to(np.asarray(kl, float), (len(v), 3)))
         s.m.append(np.full(len(f), soort))
         s.d.append(np.broadcast_to(np.asarray(detail, float), (len(v),)))
+        s.q.append(aantal)
         s.n += len(v)
 
 
@@ -639,6 +640,50 @@ def doek_uv(uv, wit, zaad):
     return np.stack([(x + 1 + a * (w - 2)) / F.DETAILS_B, 1 - (y + 1 + np.minimum(b, h - 2)) / F.DETAILS_H], -1)
 
 
+def dikker(L, romp=0., been=0.):
+    """Voller lichaam: de huid schuift naar buiten, behalve bij hoofd, handen en voeten."""
+    arm, ta, _, bn, tb, _ = kies_deel(L, L['par'], L['W'])
+    z = L['v'][:, 2]
+    op = (1 - smooth(.80, .86, z) * (arm < .3)) * (1 - smooth(1.55, 1.85, ta) * smooth(.3, .6, arm)) * (1 - smooth(1.55, 1.9, tb) * smooth(.3, .6, bn))
+    w = smooth(.3, .6, bn)
+    uit = op * (romp * (1 - w) + been * w)
+    N = dict(L)
+    N['v'] = L['v'] + L['n'] * uit[:, None]
+    N['n'] = punt_normalen(N['v'], L['lijf'])
+    return N
+
+
+def liggend(soort, hoofd=.89):
+    """Lichaam voor wie ligt: van bovenaf het hoofd gezien telt een hoge borstkas, met smalle heupen en een kleiner hoofd, zoals bij de
+    beeldjes in het museum."""
+    naam = 'lig_%s_%.2f' % (soort, hoofd)
+    B = lichaam(soort)
+    if naam in KAST and KAST[naam]['opgave'] == B['opgave']:
+        return KAST[naam]
+    L = dict(B)
+    arm = np.zeros(len(B['v']))
+    for b, k in B['i'].items():
+        if any(w in b for w in ('upperarm', 'lowerarm', 'hand', 'thumb', 'index', 'middle', 'ring', 'pinky')):
+            arm += B['W'][:, k]
+    v = B['v'].copy()
+    x, y, z = v.T
+    romp = 1 - smooth(.15, .60, arm)
+    borst = smooth(.60, .69, z) * smooth(.865, .80, z) * romp
+    heup = smooth(.40, .47, z) * smooth(.63, .57, z) * romp
+    yb, yh = B['kop'][B['i']['spine_03']][1], B['kop'][B['i']['pelvis']][1]
+    y = yb + (y - yb) * (1 + (.20 if soort == 'ligger' else .08) * borst)
+    y = yh + (y - yh) * (1 - .12 * heup)
+    x = x * (1 + .05 * borst - .09 * heup)
+    h0 = B['kop'][B['i']['head']]
+    w = (1 - hoofd) * smooth(.862, .890, z)
+    if soort == 'vrouw':                                                 # in het museum hebben ze allemaal brede schouders
+        x, y = x * (1 + .13 * (1 - w)), y * 1.10
+    L['v'] = np.stack([x * (1 - w), h0[1] + (y - h0[1]) * (1 - w), .866 + (z - .866) * (1 - w)], 1)
+    L['n'] = punt_normalen(L['v'], B['lijf'])
+    KAST[naam] = L
+    return L
+
+
 # ------------------------------------------------------------------ figuur samenstellen
 def gezicht(L, donker):
     """Verf van hoofd en ogen, in rusthouding: huid, lippen, wenkbrauwen, oogkassen."""
@@ -714,12 +759,12 @@ def kap(L, dik, krul, zaad, slaap=0., wijk=0., zwart=False):
     ru = np.zeros(len(v))
     ix = np.unique(f[kies])
     if krul:
-        ru[ix] = .30 * ruisveld(v[ix], (150, 150, 150), zaad)
+        ru[ix] = .85 * ruisveld(v[ix], (105, 105, 105), zaad) + .35 * ruisveld(v[ix], (210, 210, 210), zaad + 5)
     else:
         # gekamd haar: groeven van voorhoofd naar achteren
         ru[ix] = .42 * ruisveld(v[ix], (130, 22, 40), zaad)
-    uit = np.maximum(dik * (.40 + .60 * smooth(.55, 1., af)) * (1 + (.25 if krul else .55) * top) * (1 + ru), .0022)
-    licht = np.clip(.35 + 1.4 * ru, 0, 1)
+    uit = np.maximum(dik * (.40 + .60 * smooth(.55, 1., af)) * (1 + (.25 if krul else .55) * top) * (1 + ru), .0016 if krul else .0022)
+    licht = np.clip(.30 + .8 * ru, 0, 1)
     a, b = (ZWART, ZWART_LICHT) if zwart else (HAAR, HAAR_LICHT)
     kl = mengk(KROES, KROES_LICHT, licht) if krul else mengk(a, b, np.clip(.12 + 1.3 * ru, 0, 1))
     return kies, uit, kl
@@ -737,7 +782,7 @@ def kies_deel(L, par, W):
     return arm, t_arm, h_arm, been, t_been, h_been
 
 
-def kleed_bemanning(L, zaad, S, zet, detail=1.):
+def kleed_bemanning(L, zaad, S, zet, detail=1., verf=1., vest=None):
     """Hemd met opgestroopte mouwen, kuitbroek en laarzen, over het gladde pak heen."""
     v, n, W, f = L['pv'], L['pn'], L['pw'], L['pf']
     arm, ta, ha, been, tb, hb = kies_deel(L, L['ppar'], W)
@@ -759,9 +804,11 @@ def kleed_bemanning(L, zaad, S, zet, detail=1.):
     uit = np.where(rol > 0, uit * (1 - rol) + rol * (.0128 + .0024 * np.sin(ta * 130 + ha)), uit)
     diep = np.clip(.40 - 2.3 * plooi - .45 * ring_ * mouw * smooth(.30, .75, ta), 0, 1)
     kl = mengk(HEMD, HEMD_DIEP, diep ** 1.25 * .92)
+    if vest:                                                              # donker vest over het hemd, de mouwen blijven licht
+        kl = mengk(kl, kl * np.array(vest), 1 - smooth(.25, .45, arm))
     zoom = smooth(.552, .536, z) * (1 - smooth(.3, .5, arm))
     uit = uit + zoom * (.002 + .003 * np.sin(26 * np.arctan2(v[:, 0], -y) + zaad))
-    zet(laag(v, n, W, f, m_hemd[f].all(1), uit, kl, .013), 1, .48)
+    zet(laag(v, n, W, f, m_hemd[f].all(1), uit, kl * verf, .013), 1, .48)
     # broek
     m_broek = ((z < .585) & (been < .5) & ~opm & (z > .40)) | ((been >= .5) & (tb < 1.19) & (z < .585))
     bol_ = np.exp(-((tb - .95) / .27) ** 2)
@@ -772,7 +819,7 @@ def kleed_bemanning(L, zaad, S, zet, detail=1.):
     diep = np.clip(.45 - 1.4 * pl, 0, 1)
     kl = mengk(mengk(BROEK, BROEK_DIEP, diep * .85), BROEK_LICHT, np.clip(pl * 2.2 - .15, 0, 1) * .80 + .16 * bol_ * np.clip(pl * 2 + .2, 0, 1))
     kl = mengk(kl, alb(176, 172, 152), smooth(1.150, 1.166, tb) * .85)
-    zet(laag(v, n, W, f, m_broek[f].all(1), uit, kl, .012), 1, .48)
+    zet(laag(v, n, W, f, m_broek[f].all(1), uit, kl * verf, .012), 1, .48)
     # laarzen
     m_laars = (been > .5) & (tb > 1.10)
     schacht = smooth(1.75, 1.25, tb)
@@ -805,7 +852,12 @@ def kant(p):
 
 def _figuur(p, sleutel):
     ligt = p.get('houding') == 'lig'
-    L = lichaam({'zit': 'zitter', 'lig': 'ligger'}.get(p.get('houding'), p['wat']) if p['wat'] == 'man' or (p['wat'] == 'vrouw' and not ligt) else p['wat'])
+    if ligt:
+        L = liggend(p.get('lijf', 'ligger' if p['wat'] == 'man' else p['wat']), p.get('kop', .89))
+    else:
+        L = lichaam('zitter' if p.get('houding') == 'zit' and p['wat'] in ('man', 'vrouw') else p['wat'])
+    if 'dik' in p or 'benen_dik' in p:
+        L = dikker(L, p.get('dik', 0.), p.get('benen_dik', p.get('dik', 0.)))
     zaad = p.get('zaad', 1 + int(sleutel[:4], 16) % 97)
     donker = p['wat'] != 'bemanning'
     q = plaats(L, p)
@@ -813,9 +865,9 @@ def _figuur(p, sleutel):
     R, pos = houding(L, q)
     S = Schillen()
 
-    def zet(l, soort, detail):
+    def zet(l, soort, detail, aantal=0):
         v, w, f, kl = l
-        S.voeg(buig_punten(L, v, w, R, pos, s), f, kl, soort, detail)
+        S.voeg(buig_punten(L, v, w, R, pos, s), f, kl, soort, detail, aantal)
     v, n, W, f = L['v'], L['n'], L['W'], L['lijf']
     arm, ta, ha, been, tb, hb = kies_deel(L, L['par'], W)
     z = v[:, 2]
@@ -835,8 +887,8 @@ def _figuur(p, sleutel):
     if grof:
         det[:] = .3
     kort = p.get('haar') == 'zwart'                                       # kort zwart haar met een wijkende haarlijn
-    haar_kies, haar_uit, haar_kl = kap(L, .0062 if donker else .0055 if kort else .0074, donker, zaad, 0. if donker or kort else .006, .012 if kort else 0., kort)
-    onder_haar = haar_kies & (haar_uit[f].min(1) > (.0050 if donker else .0048 if kort else .0058))
+    haar_kies, haar_uit, haar_kl = kap(L, .0040 if donker else .0055 if kort else .0074, donker, zaad, 0. if donker or kort else .006, .012 if kort else 0., kort)
+    onder_haar = haar_kies & (haar_uit[f].min(1) > (.0030 if donker else .0048 if kort else .0058))
     if grof:
         vel = np.ones(len(f), bool)
         kl[np.unique(f[haar_kies])] = KROES
@@ -845,46 +897,54 @@ def _figuur(p, sleutel):
     else:
         vel = (((z > .80) & (arm < .5)) | ((arm > .5) & (ta > .80)))[f].all(1) & ~onder_haar
     # onder dek is de verf glanzend gelakt en donkerder
-    lak = 2 if donker and p['dek'] not in ('opper', 'achter', 'bak') else 0
-    if lak:
-        kl = kl * np.array((.58, .55, .56))
+    onder = p['dek'] not in ('opper', 'achter', 'bak')
+    lak = 2 if donker and onder and not grof else 0
+    if onder:
+        kl = kl * np.array((.58, .55, .56) if donker else (.92, .80, .70))
     zet(laag(v, n, W, f, vel, 0., kl, 0), lak, 0.)
     S.d[-1] = det[np.unique(f[vel])]
     if not grof:
         zet(laag(v, n, W, L['ogen'], np.ones(len(L['ogen']), bool), 0., kl, 0), 0, 1.)
-        zet(laag(v, n, W, f, haar_kies, haar_uit, haar_kl, .008), 1 if donker else 0, .5)
+        if donker:                                                        # knobbels en kleur komen uit details.png
+            haar_kl = np.ones((len(v), 3)) * p.get('haar_kl', 1.)
+        zet(laag(v, n, W, f, haar_kies, haar_uit, haar_kl, .008), 3 if donker else 0, .5, (420 if ligt else 560) if donker else 0)
     if donker:
         wit = p.get('doek', 'roze') == 'wit'
         lijfp = buig_punten(L, v[:13380], W[:13380], R, pos, s)
         i = L['i']
         nietarm = arm[:13380] < .35
-        heup = nietarm & (z[:13380] < .66) & (z[:13380] > .30) & (tb[:13380] < (.36 if ligt else 1.02))
+        heup = nietarm & (z[:13380] < .66) & (z[:13380] > .30) & (tb[:13380] < (.14 if ligt else 1.02))
         z_b = L['kop'][i['pelvis']][2]
         if p.get('houding') == 'zit':
-            kies = nietarm & (((been[:13380] < .5) & (z[:13380] < .640)) | ((been[:13380] >= .5) & (tb[:13380] < .40)))
+            kies = nietarm & (((been[:13380] < .5) & (z[:13380] < .640)) | ((been[:13380] >= .5) & (tb[:13380] < .20)))
             as_ = stand(p.get('yaw', (0, 0, 0))[0], .25 * p.get('bekken_helling', (0, 0))[0])
             top = .052 + p.get('doek_hoog', 0.)
-            pt, ff, uv, diep = wikkel(lijfp[kies], as_, pos[i['pelvis']], s, top, -.071, 4 if grof else 7, 18 if grof else 40, .0070, zaad, .0070, .0065, wijd=.012, bol=.010)
+            pt, ff, uv, diep = wikkel(lijfp[kies], as_, pos[i['pelvis']], s, top, -.071, 4 if grof else 7, 18 if grof else 40, .0045, zaad, .0065, .0065, wijd=.004, bol=.004)
             S.vast.append((pt, ff, doek_uv(uv, wit, zaad), (1 - .42 * diep)[:, None] * np.ones(3)))
         else:
             maten = {'vrouw': (.600, .466), 'man': (.606, .482), 'kind': (.585, .435)}[p['wat']]
             if ligt:                                                      # een smalle doek, de benen blijven vrij
-                maten = (maten[0], maten[1] + .038)
+                maten = (maten[0] - .004, maten[1] + .044)
             maten = p.get('rok', maten)
             vr = p['wat'] == 'vrouw'
-            pt, ff, uv, diep = wikkel(lijfp[heup], R['pelvis'], pos[i['pelvis']], s, maten[0] - z_b, maten[1] - z_b, 4 if grof else 7, 18 if grof else 40, .0080, zaad,
-                                      .0030 if vr else .0070, .0030 if vr else .011, wijd=.001 if vr else .003)
-            S.vast.append((pt, ff, doek_uv(uv, wit, zaad), (1 - .42 * diep)[:, None] * np.ones(3)))
+            pt, ff, uv, diep = wikkel(lijfp[heup], R['pelvis'], pos[i['pelvis']], s, maten[0] - z_b, maten[1] - z_b, 4 if grof else 7, 18 if grof else 40,
+                                      .0035 if ligt else .0080, zaad, .0045 if ligt else .0030 if vr else .0070, .0060 if ligt else .0030 if vr else .011,
+                                      wijd=0. if ligt else .001 if vr else .003, dik=.005 if ligt else .010)
+            S.vast.append((pt, ff, doek_uv(uv, wit, zaad), (1 - .42 * diep)[:, None] * np.array(p.get('doek_kl', (1., 1., 1.)))))
         if p['wat'] == 'vrouw':
             z_c = L['kop'][i['spine_03']][2]
             borst = nietarm & (z[:13380] < .84) & (z[:13380] > .62) & (arm[:13380] < .12)
-            pt, ff, uv, diep = wikkel(lijfp[borst], R['spine_03'], pos[i['spine_03']], s, .788 - z_c, .676 - z_c, 4 if grof else 7, 18 if grof else 40, .0060, zaad + 1, .0022, .0022, vorm=.72, rond=.007)
+            pt, ff, uv, diep = wikkel(lijfp[borst], R['spine_03'], pos[i['spine_03']], s, (.752 if ligt else .788) - z_c, (.672 if ligt else .676) - z_c, 4 if grof else 7, 18 if grof else 40, .0060, zaad + 1, .0022, .0022, vorm=.72, rond=.007)
             S.vast.append((pt, ff, doek_uv(uv, wit, zaad + 1), (1 - .42 * diep)[:, None] * np.ones(3)))
     else:
-        kleed_bemanning(L, zaad, S, zet)
+        kleed_bemanning(L, zaad, S, zet, verf=p.get('verf', 1.) * (np.array((.97, .89, .80)) if onder else 1.), vest=p.get('vest'))
     for d in p.get('spullen', ()):
         spul(S, d, pos, L, R, s)
-    uit = vereenvoudig(S, p.get('driehoeken', 7000 if donker else 8000))
+    uit = vereenvoudig(S, p.get('driehoeken', 6000 if donker else 6500), (L, R['head'], pos[L['i']['head']], s), zaad)
+    if BOORD:                                                             # niets door de boord heen
+        x, y, z = uit['v'].T
+        if y.max() > min(BOORD(a, b) for a in (x.min(), x.max()) for b in (max(z.min(), .3), z.max())) - .02:
+            uit['v'][:, 1] = np.minimum(y, [max(BOORD(a, b) - .02, .02) if c > .3 else 9. for a, b, c in zip(x, z, y)])
     uit['pos'], uit['R'], uit['lengte'] = pos, R, s
     return uit
 
@@ -911,12 +971,8 @@ def spul(S, d, pos, L, R, s):
     S.voeg(np.array(ringen), np.array(vl), kl, 0, 0.)
 
 
-def vereenvoudig(S, doel):
-    """Terug naar het gevraagde aantal driehoeken; gezicht en handen houden het meeste. De schaduwwerking komt van het fijne model."""
-    v, f = np.concatenate(S.v), np.concatenate(S.f)
-    kl, mi, det = np.concatenate(S.k), np.concatenate(S.m), np.concatenate(S.d)
-    lg = np.concatenate([np.full(len(x), k) for k, x in enumerate(S.f)])
-    nrm = punt_normalen(v, f)
+def minder(v, f, kl, lg, det, doel):
+    """Minder driehoeken met behoud van de vorm. lg: nummer van de schil per vlak, det: 0..1, hoeveel detail er per punt blijft."""
     drie = f[:, 2] == f[:, 3]
     me = bpy.data.meshes.new('_fig')
     me.from_pydata(v.tolist(), [], [tuple(q[:3]) if t else tuple(q) for q, t in zip(f, drie)])
@@ -929,13 +985,14 @@ def vereenvoudig(S, doel):
     ob = bpy.data.objects.new('_fig', me)
     bpy.context.scene.collection.objects.link(ob)
     g = ob.vertex_groups.new(name='detail')
+    det = np.minimum(det, .96)                                            # gewicht 0 zou een punt helemaal vastzetten
     for w in np.unique(np.round(det, 2)):
         g.add(np.nonzero(np.round(det, 2) == w)[0].tolist(), float(1 - w), 'REPLACE')
     n0 = int((~drie).sum() * 2 + drie.sum())
     md = ob.modifiers.new('d', 'DECIMATE')
     md.ratio = min(.999, doel / n0)
     md.use_collapse_triangulate = True
-    md.vertex_group, md.vertex_group_factor = 'detail', .55
+    md.vertex_group, md.vertex_group_factor = 'detail', .0008      # klein: de vorm telt zwaarder dan de lengte van de randen
     ev = ob.evaluated_get(bpy.context.evaluated_depsgraph_get())
     m2 = ev.to_mesh()
     nv, nt = len(m2.vertices), len(m2.polygons)
@@ -947,12 +1004,34 @@ def vereenvoudig(S, doel):
     ev.to_mesh_clear()
     bpy.data.objects.remove(ob, do_unlink=True)
     bpy.data.meshes.remove(me)
-    v2, f2, k2 = v2.reshape(-1, 3), f2.reshape(-1, 3), k2.reshape(-1, 4)[:, :3]
+    return v2.reshape(-1, 3), f2.reshape(-1, 3), k2.reshape(-1, 4)[:, :3], l2
+
+
+BOORD = None                                # halve breedte van de romp op (x, z), gezet door build_vigilantie.py
+
+
+def vereenvoudig(S, doel, kop, zaad):
+    """Terug naar het gevraagde aantal driehoeken; gezicht en handen houden het meeste. De schaduwwerking komt van het fijne model.
+    Het haar heeft een eigen aantal: het ruwe oppervlak zou anders alle driehoeken van het lichaam opeisen."""
+    start = np.cumsum([0] + [len(x) for x in S.v])
+    nrm = punt_normalen(np.concatenate(S.v), np.concatenate(S.f))
+    los = [k for k, q in enumerate(S.q) if q]
+    groepen = [([k for k in range(len(S.v)) if k not in los], doel - sum(S.q[k] for k in los))] + [([k], S.q[k]) for k in los]
+    v2, f2, k2, l2, o2 = [], [], [], [], 0
+    for ks, d in groepen:
+        o = np.cumsum([0] + [len(S.v[k]) for k in ks])
+        r = minder(np.concatenate([S.v[k] for k in ks]), np.concatenate([S.f[k] - start[k] + o[j] for j, k in enumerate(ks)]),
+                   np.concatenate([S.k[k] for k in ks]), np.concatenate([np.full(len(S.f[k]), k) for k in ks]), np.concatenate([S.d[k] for k in ks]), d)
+        v2.append(r[0])
+        f2.append(r[1] + o2)
+        k2.append(r[2])
+        l2.append(r[3])
+        o2 += len(r[0])
+    v2, f2, k2, l2 = [np.concatenate(x) for x in (v2, f2, k2, l2)]
     # normalen van het fijne model, per schil
     from mathutils.kdtree import KDTree
     n2 = punt_normalen(v2, f2)
     soort = np.array([m[0] for m in S.m])
-    start = np.cumsum([0] + [len(x) for x in S.v])
     for k in range(len(S.v)):
         ix = np.unique(f2[l2 == k])
         if not len(ix):
@@ -965,9 +1044,27 @@ def vereenvoudig(S, doel):
             m = nrm[start[k] + t.find(v2[j])[1]]
             if m @ n2[j] > .3:
                 n2[j] = m
+    # met de hand geschilderd: de glans loopt niet strak over de huid
+    vel = np.unique(f2[(l2 == 0) & (soort[l2] != 1)])
+    n2[vel] += .15 * np.stack([ruisveld(v2[vel], (30, 30, 30), zaad + 31 * k) for k in range(3)], 1)
+    n2 /= np.maximum(np.linalg.norm(n2, axis=1, keepdims=True), 1e-9)
     ex, ey, ew, eh = F.DOEK_PLEK['effen']
     wit = np.array([(ex + ew / 2) / F.DETAILS_B, 1 - (ey + eh / 2) / F.DETAILS_H])
     uv, mi = np.tile(wit, (len(f2), 3, 1)), soort[l2]
+    haar = soort[l2] == 3
+    if haar.any():                                                        # vanaf de kruin uitgerold over het haarvlak
+        L, Rk, pk, s = kop
+        q = L['kop'][L['i']['head']] + (v2[f2[haar]] - pk) @ Rk / s
+        sc = L['v'][L['groep']['scalp']]
+        lo, hi = sc.min(0), sc.max(0)
+        d = q - np.array((0, (lo[1] + hi[1]) / 2, hi[2] - (hi[1] - lo[1]) * .5))
+        d /= np.maximum(np.linalg.norm(d, axis=-1, keepdims=True), 1e-9)
+        as_ = norm((0, .35, .94))
+        zij = np.cross(as_, (1, 0, 0))
+        t = np.minimum(np.arccos(np.clip(d @ as_, -1, 1)) / 2.2, 1)
+        a = np.arctan2(d @ zij, d[..., 0])
+        hx, hy, hw, hh = F.DOEK_PLEK['haar']
+        uv[haar] = np.stack([(hx + hw / 2 + np.cos(a) * t * (hw / 2 - 2)) / F.DETAILS_B, 1 - (hy + hh / 2 + np.sin(a) * t * (hh / 2 - 2)) / F.DETAILS_H], -1)
     # vaste delen ongewijzigd erbij
     for v_, f_, u_, k_ in S.vast:
         n_ = punt_normalen(v_, f_)
@@ -979,7 +1076,7 @@ def vereenvoudig(S, doel):
     return dict(v=v2, f=f2, kl=k2, mi=mi, n=n2, uv=uv)
 
 
-VERSIE = 12
+VERSIE = 18
 
 
 # ------------------------------------------------------------------ plaatsen
@@ -1090,6 +1187,20 @@ def plaats(L, p):
             if 'bekken_hoog' in p:
                 x = q['bekken'][0]
                 q['bekken'][2] = zf(x) + p['bekken_hoog'] * s
+            if a[0] == 'kruin':
+                # het midden van het haar hoort op (u, v) te liggen, zoals het in de foto gemeten is
+                ix = L['groep']['scalp']
+                for _ in range(5):
+                    R_, pos_ = houding(L, q)
+                    b_ = np.array([F.beeld(*x) for x in buig_punten(L, L['v'][ix], L['W'][ix], R_, pos_, s)])
+                    m_ = (b_.min(0) + b_.max(0)) / 2
+                    k_ = (1 + q['bekken'][1] / F.AFSTAND) / F.SCHAAL
+                    c_ = F.oog(q['bekken'][0])[1]
+                    dy = (m_[1] - a[2]) * k_ * F.AFSTAND / max(c_ - q['bekken'][2], .5)      # lager in beeld is dichterbij
+                    q['bekken'][1] += dy
+                    q['bekken'][0] += (a[1] - m_[0]) * k_ + (q['bekken'][0] - F.oog(q['bekken'][0])[0]) * dy / F.AFSTAND
+                    if 'bekken_hoog' in p:
+                        q['bekken'][2] = zf(q['bekken'][0]) + p['bekken_hoog'] * s
         if 'kruin' in p and 'lengte' not in p:
             R, pos = houding(L, q)
             if kruin_ix is None:

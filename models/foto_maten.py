@@ -413,7 +413,7 @@ def details_plek():
 
 DETAILS_PLEK = details_plek()
 # Vrije hoek van details.png: doek voor de figuren en een effen wit vlak voor alles wat alleen vertexkleur heeft.
-DOEK_PLEK = {'roze': (640, 600, 256, 164), 'wit': (900, 600, 122, 130), 'effen': (900, 736, 28, 28)}
+DOEK_PLEK = {'roze': (640, 600, 256, 164), 'wit': (900, 600, 122, 130), 'effen': (900, 736, 28, 28), 'haar': (884, 466, 126, 124)}
 
 
 def uv_detail(naam, u, v):

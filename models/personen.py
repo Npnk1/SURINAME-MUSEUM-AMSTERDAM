@@ -72,7 +72,7 @@ OPPERDEK = [
     dict(naam='kind_achter_vrouw', wat='kind', dek='opper', kruin=1272, bekken=5311, yaw=(-84, -84, -80), hoofd=(2, 0),
          been=dict(r=been((5286, 1465), (5298, 1412), -84), l=been((5298, 1472), (5304, 1412), -84)),
          arm=dict(r=arm((5310, 1340, 1), (5304, 1368, -1)), l=arm((5316, 1340, -1), (5308, 1368, -1)))),
-    dict(naam='vrouw_schot', wat='vrouw', dek='opper', kruin=1166, bekken=5325, leun=-.03, strek=.965, yaw=(-138, -172, -146), borst=(2, -9), hoofd=(2, -12),
+    dict(naam='vrouw_schot', wat='vrouw', dek='opper', kruin=1166, bekken=5325, leun=-.03, strek=.965, yaw=(-138, -172, -146), borst=(2, -14), hoofd=(2, -18),
          been=dict(l=been((5311, 1487), (5320, 1400), -92), r=been((5291, 1493), (5283, 1378), -70)),
          arm=dict(l=arm((5294, 1277, -1), (5264, 1312, 1), krul=.3), r=arm((5381, 1290, -1), (5367, 1328, -1), hand=(5358, 1344, -.03), krul=.45))),
     dict(naam='zit_schot', wat='man', dek='opper', houding='zit', kruin=1379, anker=('zit', 5447, 1525), yaw=(-66, -58, -64), bekken_helling=(-22, 0),
@@ -115,32 +115,35 @@ BEMANNING = [
          arm=dict(r=arm((1492, 1668, 1), (1480, 1658, -1), hand=(1474, 1650, -.02), **VUIST), l=arm((1510, 1678, -1), (1491, 1713, -1), hand=(1480, 1728, -.03), **VUIST)),
          spullen=[('stok', 'r', [None, (1468, 1640, -.04), (1453, 1610, -.08)], .007),
                   ('touw', 'r', [(1453, 1610, -.08), (1436, 1606, -.05), (1420, 1612, -.02), (1408, 1626, 0)], .004)]),
-    dict(naam='tussen_trap', wat='bemanning', dek='tussen', kruin=1586, bekken=2349, yaw=(80, 78, 84), borst=(0, 0), hoofd=(0, 0),
+    dict(naam='tussen_trap', wat='bemanning', dek='tussen', leun=.11, kruin=1586, bekken=2349, yaw=(80, 78, 84), borst=(0, 0), hoofd=(0, 0),
          been=dict(r=been((2352, 1917), (2358, 1800), 84), l=been((2372, 1898), (2374, 1796), 78)),
          arm=dict(r=arm((2366, 1710, -1), (2426, 1714, -1), hand=(2440, 1718, 0), **VUIST), l=arm((2360, 1706, 1), (2374, 1738, -1), **VUIST))),
-    dict(naam='tussen_donker', wat='bemanning', dek='tussen', lengte=1.05, bekken=2068, yaw=(-14, -10, -20), hoofd=(4, 0), driehoeken=5000,
+    dict(naam='tussen_donker', wat='bemanning', dek='tussen', lengte=1.05, bekken=2068, yaw=(-14, -10, -20), hoofd=(4, 0), driehoeken=2600, verf=.45,
          been=dict(r=been((2046, 1802), (2046, 1740), -20), l=been((2088, 1799), (2088, 1738), 6)),
          arm=dict(r=arm((2030, 1640, 1), (2024, 1676, -1), **VUIST), l=arm((2108, 1642, 1), (2110, 1680, -1), **VUIST))),
-    dict(naam='tussen_touw', wat='bemanning', dek='tussen', kruin=1590, bekken=3118, yaw=(40, 28, 42), borst=(2, 0), hoofd=(4, 0),
+    dict(naam='tussen_touw', wat='bemanning', dek='tussen', kruin=1590, bekken=3118, yaw=(40, 28, 42), leun=.05, borst=(0, 0), hoofd=(4, 0),
          been=dict(r=been((3098, 1951), (3098, 1830), 72), l=been((3147, 1939), (3153, 1828), 74)),
          arm=dict(r=arm((3092, 1716, -1), (3156, 1741, -1), hand=(3174, 1750, 0), **VUIST), l=arm((3162, 1711, 1), (3177, 1757, -1), hand=(3190, 1776, -.02), **VUIST)),
          spullen=[('touw', 'r', [None, (3186, 1716, -.03), (3216, 1693, -.12), (3237, 1691, -.20), (3259, 1702, -.24)], .006)]),
-    dict(naam='tussen_achter', wat='bemanning', dek='tussen', lengte=1.10, bekken=5496, yaw=(16, 20, 20), hoofd=(4, 0), driehoeken=5000,
+    dict(naam='tussen_achter', wat='bemanning', dek='tussen', lengte=1.10, bekken=5496, yaw=(16, 20, 20), hoofd=(4, 0), driehoeken=2600,
          been=dict(r=been((5474, 1800), (5476, 1740), -10), l=been((5516, 1800), (5520, 1740), 20)),
          arm=dict(r=arm((5474, 1632, 1), (5494, 1656, -1), **VUIST), l=arm((5540, 1632, 1), (5550, 1668, -1), **VUIST))),
-    dict(naam='tussen_schot', wat='bemanning', dek='tussen', lengte=1.10, bekken=4703, yaw=(24, 20, 30), hoofd=(4, 0),
-         been=dict(r=been((4684, 1890), (4684, 1800), 20), l=been((4718, 1890), (4722, 1800), 30)),
-         arm=dict(r=arm((4672, 1706, 1), (4668, 1748, -1), **VUIST), l=arm((4733, 1714, 1), (4748, 1748, -1), hand=(4755, 1766, -.02), **VUIST))),
+    dict(naam='tussen_schot', wat='bemanning', dek='tussen', lengte=1.10, bekken=4714, yaw=(90, 84, 92), vest=(.10, .085, .07), hoofd=(4, 0),
+         been=dict(r=been((4712, 1936), (4720, 1822), 86), l=been((4726, 1924), (4736, 1818), 84)),
+         arm=dict(r=arm((4738, 1712, -1), (4748, 1748, -1), hand=(4754, 1764, -.01), **VUIST), l=arm((4722, 1704, 1), (4732, 1746, -1), **VUIST))),
 ]
 
 # ------------------------------------------------------------------ tussendek, tot slaaf gemaakte mensen
 WIJD = dict(dij=(.21, -.04, -1), scheen=(.10, .03, -1), voet_voor=-24)
-RECHT = dict(dij=(.05, -.02, -1), scheen=(.01, .03, -1), voet_voor=-28)
-OPEN = dict(dij=(.14, -.04, -1), scheen=(.05, .03, -1), voet_voor=-24)
+RECHT = dict(dij=(.05, -.02, -1), scheen=(.01, .03, -1), voet_voor=-56)
+OPEN = dict(dij=(.14, -.04, -1), scheen=(.05, .03, -1), voet_voor=-54)
 GEBOGEN = dict(dij=(.12, -.74, -.67), scheen=(.02, .66, -.75), voet_voor=20)
 NAAST = dict(elleboog=(.20, .08, -1), pols=(-.04, -.14, -1), los=True)
 BUIK = dict(elleboog=(.34, .14, -.95), pols=(-.72, -.42, -.52), los=True)
 HOOFD = dict(elleboog=(.92, .06, .38), pols=(-.55, .06, .83), los=True)
+SCHOOT = dict(elleboog=(.30, .02, -.95), pols=(-.66, -.52, -.54), los=True)
+DWARS = dict(elleboog=(.30, .16, -.95), pols=(-.90, -.42, -.05), los=True)
+BORST = dict(elleboog=(.30, -.10, -.95), pols=(-.72, -.40, .56), los=True)
 
 
 def spiegel(d):
@@ -151,8 +154,8 @@ def spiegel(d):
 def lig(naam, wat, u, v, yaw=180, benen=(RECHT, RECHT), armen=(NAAST, NAAST), lengte=1.05, kin=32, draai=0, rol=0, **k):
     """Op de rug. u, v: midden van het haar op de foto. yaw 180: hoofd naar de kijker, 90: hoofd naar achteren, -90: naar de boeg.
     kin: hoeveel de kin op de borst rust. draai: hoofd opzij. rol: lichaam op zijn zij."""
-    d = dict(naam=naam, wat=wat, dek='tussen', houding='lig', lengte=lengte, anker=('kruin', u, v, .060), yaw=(yaw, yaw, yaw),
-             bekken_helling=(-90, rol * .4), borst=(-96, rol), hoofd=(-90 + kin, draai), bekken_hoog=.060, doek='wit', driehoeken=5200,
+    d = dict(naam=naam, wat=wat, dek='tussen', houding='lig', lengte=lengte, anker=('kruin', u, v, .056), yaw=(yaw, yaw, yaw),
+             bekken_helling=(-92, rol * .4), borst=(-89, rol), hoofd=(-90 + kin, draai), bekken_hoog=.060, doek='wit', driehoeken=4400,
              been=dict(l=dict(benen[0]), r=spiegel(benen[1])), arm=dict(l=dict(armen[0]), r=spiegel(armen[1])))
     d.update(k)
     return d
@@ -160,7 +163,8 @@ def lig(naam, wat, u, v, yaw=180, benen=(RECHT, RECHT), armen=(NAAST, NAAST), le
 
 def ver(naam, u, v, dek='tussen', wat='man', **k):
     """Mensen diep in het donker: weinig driehoeken, op de foto is alleen hun doek te zien."""
-    return lig(naam, wat, u, v, dek=dek, lengte=1.0, grof=True, driehoeken=1500, **k)
+    plat = dict(RECHT, voet_voor=-62)
+    return lig(naam, wat, u, v, dek=dek, lengte=1.0, grof=True, driehoeken=1100, benen=(plat, plat), huid=.26, doek_kl=(.62, .56, .48), **k)
 
 
 TUSSENDEK = [
@@ -169,11 +173,11 @@ TUSSENDEK = [
          arm=dict(r=arm((1410, 1792, -1), (1417, 1816, -1)), l=arm((1447, 1784, 1), (1464, 1800, -1)))),
     dict(naam='zit_achter', wat='man', dek='tussen', houding='zit', kruin=1754, anker=('zit', 1494, 1895), yaw=(180, 180, 184), bekken_helling=(-14, 0), doek='wit',
          borst=(20, 0), hoofd=(14, 0), been=dict(l=been((1474, 1862), (1470, 1822), 190), r=been((1514, 1862), (1518, 1822), 170)),
-         arm=dict(l=arm((1465, 1830, -1), (1472, 1822, 1)), r=arm((1530, 1831, -1), (1522, 1822, 1)))),
-    dict(naam='man_staand', wat='man', dek='tussen', lengte=1.09, bekken=2692, strek=.965, yaw=(-62, -54, -60), hoofd=(8, 0), doek='wit',
+         arm=dict(l=arm((1465, 1830, -1), (1488, 1834, 1)), r=arm((1530, 1831, -1), (1506, 1834, 1)))),
+    dict(naam='man_staand', wat='man', dek='tussen', lengte=1.09, bekken=2694, strek=.965, yaw=(-62, -54, -60), hoofd=(8, 0), doek='wit', rok=(.602, .512), benen_dik=.013,
          been=dict(l=been((2702, 1893), (2688, 1803), -60), r=been((2660, 1889), (2644, 1790), -66)),
-         arm=dict(l=arm((2722, 1680, -1), (2706, 1724, -1), krul=.4), r=arm((2684, 1686, 1), (2670, 1680, -1), krul=.5))),
-    dict(naam='kind_schot', wat='kind', dek='tussen', kruin=1696, bekken=2910, yaw=(-34, -30, -40), hoofd=(10, 0), doek='wit',
+         arm=dict(l=arm((2716, 1682, -1), (2702, 1726, -1), krul=.4), r=arm((2684, 1686, 1), (2670, 1680, -1), krul=.5))),
+    dict(naam='kind_schot', wat='kind', dek='tussen', kruin=1696, bekken=2910, yaw=(-34, -30, -40), hoofd=(10, 0), doek='wit', rok=(.545, .395),
          been=dict(r=been((2900, 1893), (2900, 1842), -30), l=been((2918, 1893), (2918, 1842), -16)),
          arm=dict(r=arm((2892, 1764, 1), (2886, 1792, -1)), l=arm((2930, 1764, 1), (2914, 1792, -1)))),
     dict(naam='zit_schot_links', wat='man', dek='tussen', houding='zit', kruin=1776, anker=('zit', 3004, 1928), yaw=(74, 70, 64), bekken_helling=(-20, 0), doek='wit',
@@ -181,64 +185,61 @@ TUSSENDEK = [
          arm=dict(r=arm((3034, 1862, -1), (3058, 1868, -1)), l=arm((3046, 1856, 1), (3062, 1862, -1)))),
     dict(naam='zit_mast', wat='man', dek='tussen', houding='zit', kruin=1803, anker=('zit', 3893, 1960), yaw=(180, 180, 186), bekken_helling=(-14, 0), doek='wit',
          borst=(18, 0), hoofd=(12, 0), been=dict(l=been((3874, 1924), (3870, 1880), 186), r=been((3912, 1924), (3914, 1880), 172)),
-         arm=dict(l=arm((3853, 1882, -1), (3862, 1872, 1)), r=arm((3934, 1880, -1), (3926, 1871, 1)))),
-    dict(naam='zit_paal', wat='man', dek='tussen', houding='zit', lengte=1.0, anker=('zit', 5024, 1924), yaw=(120, 110, 100), bekken_helling=(-16, 0), doek='wit',
+         arm=dict(l=arm((3853, 1882, -1), (3882, 1886, 1)), r=arm((3934, 1880, -1), (3906, 1884, 1)))),
+    dict(naam='zit_paal', wat='man', dek='tussen', houding='zit', lengte=1.0, anker=('zit', 5013, 1924), yaw=(120, 110, 100), bekken_helling=(-16, 0), doek='wit',
          borst=(26, 0), hoofd=(16, 0), been=dict(l=been((5058, 1902), (5056, 1840), 110), r=been((5062, 1912), (5060, 1846), 104)),
          arm=dict(l=arm((5046, 1846, 1), (5064, 1852, 1)), r=arm((5036, 1862, -1), (5060, 1862, 1)))),
-    dict(naam='man_paal', wat='man', dek='tussen', lengte=1.09, bekken=5140, yaw=(128, 136, 122), hoofd=(6, 0), doek='wit',
+    dict(naam='man_paal', wat='man', dek='tussen', lengte=1.09, bekken=5140, yaw=(128, 136, 122), hoofd=(6, 0), doek='wit', rok=(.632, .530), benen_dik=.012,
          been=dict(l=been((5118, 1925), (5127, 1812), 120), r=been((5163, 1934), (5174, 1810), 108)),
          arm=dict(l=arm((5112, 1690, 1), (5116, 1740, 1), krul=.4), r=arm((5180, 1700, -1), (5179, 1752, 1), krul=.4))),
     dict(naam='zit_hoek', wat='man', dek='brits_achter', houding='zit', lengte=.98, anker=('zit', 858, 1716), yaw=(78, 74, 80), bekken_helling=(-20, 0), doek='wit',
          borst=(26, 0), hoofd=(14, 0), been=dict(r=been((900, 1723), (896, 1660), 84), l=been((904, 1716), (900, 1658), 80)),
          arm=dict(r=arm((886, 1664, -1), (906, 1690, -1), krul=.3), l=arm((890, 1660, 1), (912, 1684, 1), krul=.3))),
     # kooien achterin
-    lig('achter_boven_1', 'man', 990, 1734, yaw=158, benen=(OPEN, RECHT), dek='brits_achter', lengte=.98),
-    lig('achter_boven_2', 'man', 1149, 1730, yaw=177, benen=(RECHT, OPEN), dek='brits_achter', lengte=.98),
-    lig('achter_boven_3', 'vrouw', 1291, 1739, yaw=168, armen=(BUIK, NAAST), dek='brits_achter', lengte=.96),
-    lig('achter_onder_1', 'vrouw', 1029, 1878, yaw=168, lengte=.98),
-    lig('achter_onder_2', 'vrouw', 1187, 1876, yaw=172, armen=(NAAST, BUIK), lengte=.96),
-    lig('achter_onder_3', 'kind', 1322, 1877, yaw=178, lengte=.80),
+    lig('achter_boven_1', 'man', 991, 1728, yaw=158, benen=(OPEN, RECHT), dek='brits_achter', lengte=.98),
+    lig('achter_boven_2', 'man', 1148, 1723, yaw=177, benen=(RECHT, OPEN), dek='brits_achter', lengte=.98),
+    lig('achter_boven_3', 'vrouw', 1292, 1734, yaw=168, armen=(BUIK, NAAST), dek='brits_achter', lengte=.96),
+    lig('achter_onder_1', 'vrouw', 1031, 1878, yaw=168, lengte=.98),
+    lig('achter_onder_2', 'vrouw', 1187, 1878, yaw=172, armen=(NAAST, BUIK), lengte=.96),
+    lig('achter_onder_3', 'kind', 1322, 1880, yaw=178, lengte=.80),
     # voorste rij achter de trap langs
-    lig('rij_1', 'man', 1643, 1892, yaw=180, benen=(OPEN, GEBOGEN), armen=(NAAST, NAAST)),
-    lig('rij_2', 'man', 1758, 1886, yaw=176, benen=(RECHT, OPEN)),
-    lig('rij_3', 'man', 1868, 1884, yaw=179, benen=(GEBOGEN, RECHT), armen=(NAAST, NAAST)),
-    lig('rij_4', 'vrouw', 1955, 1862, yaw=167, armen=(BUIK, NAAST), rol=-22, lengte=.98),
-    lig('rij_5', 'man', 2150, 1862, yaw=181, armen=(NAAST, HOOFD)),
-    lig('rij_6', 'man', 2378, 1866, yaw=174, armen=(NAAST, HOOFD)),
-    lig('rij_7', 'man', 2524, 1879, yaw=177, armen=(NAAST, dict(NAAST, elleboog=(.62, .04, -.8), pols=(.10, -.10, -1)))),
-    lig('achter_mast', 'man', 3230, 1836, yaw=182),
-    lig('achter_vrouw', 'man', 3587, 1830, yaw=178),
+    lig('rij_1', 'man', 1641, 1890, yaw=180, benen=(GEBOGEN, OPEN), armen=(NAAST, NAAST)),
+    lig('rij_2', 'man', 1757, 1880, yaw=176, benen=(RECHT, OPEN)),
+    lig('rij_3', 'man', 1868, 1882, yaw=179, benen=(GEBOGEN, RECHT), armen=(NAAST, NAAST)),
+    lig('rij_4', 'vrouw', 1952, 1857, yaw=167, armen=(BUIK, NAAST), rol=-22, lengte=.98),
+    lig('rij_5', 'man', 2146, 1861, yaw=181, armen=(HOOFD, NAAST)),
+    lig('rij_6', 'man', 2377, 1868, yaw=174, armen=(HOOFD, NAAST)),
+    lig('rij_7', 'man', 2522, 1877, yaw=177, armen=(dict(NAAST, elleboog=(.62, .04, -.8), pols=(.10, -.10, -1)), NAAST)),
+    lig('achter_mast', 'man', 3228, 1832, yaw=182),
+    lig('achter_vrouw', 'man', 3586, 1831, yaw=178),
     # in de lengte van het schip
-    lig('languit', 'man', 2604, 1898, yaw=80, kin=2, benen=(WIJD, OPEN), armen=(BUIK, BUIK), lengte=1.13, driehoeken=7500),
-    lig('paar_man', 'man', 3794, 1908, yaw=-90, kin=4, benen=(dict(GEBOGEN, dij=(.10, -.45, -.89), scheen=(.0, .42, -.9)), GEBOGEN), armen=(BUIK, NAAST), lengte=1.18,
-        driehoeken=7000),
-    lig('paar_vrouw', 'vrouw', 3788, 1872, yaw=-90, kin=4, benen=(GEBOGEN, dict(GEBOGEN, dij=(.10, -.60, -.80))), armen=(NAAST, NAAST), lengte=1.12, driehoeken=6500),
+    lig('languit', 'man', 2619, 1905, yaw=80, kin=2, kop=1., lijf='man', dik=.004, benen=(dict(WIJD, dij=(.16, -.17, -.97), scheen=(.06, .20, -.97)), dict(OPEN, voet_voor=-24)), armen=(SCHOOT, SCHOOT), lengte=1.13, driehoeken=6000,
+        rok=(.618, .505), benen_dik=.007),
+    lig('paar_man', 'man', 3780, 1911, yaw=-90, kin=4, kop=1.04, lijf='man', dik=.003, rok=(.622, .500), benen_dik=.008, benen=(dict(GEBOGEN, dij=(.10, -.42, -.90), scheen=(.0, .40, -.9)), dict(GEBOGEN, dij=(.10, -.50, -.86), scheen=(.0, .46, -.88))), armen=(DWARS, NAAST), lengte=1.25,
+        driehoeken=6000),
+    lig('paar_vrouw', 'vrouw', 3775, 1877, yaw=-90, kin=4, kop=.98, rok=(.615, .500), benen=(dict(GEBOGEN, dij=(.10, -.52, -.85)), dict(GEBOGEN, dij=(.10, -.46, -.88))), armen=(NAAST, NAAST), lengte=1.17, driehoeken=6000),
     lig('voor_vrouw', 'vrouw', 4850, 1923, yaw=182, benen=(GEBOGEN, RECHT), armen=(NAAST, BUIK)),
-    lig('knieen_op', 'man', 5556, 1884, yaw=-101, kin=6, rol=24, benen=(GEBOGEN, dict(GEBOGEN, dij=(.10, -.62, -.78))), armen=(NAAST, HOOFD), lengte=1.02, driehoeken=7000),
-    lig('rechts_1', 'man', 5266, 1856, yaw=178),
-    lig('rechts_2', 'man', 5392, 1838, yaw=182, armen=(BUIK, NAAST)),
-    lig('rechts_3', 'man', 5486, 1826, yaw=178, benen=(GEBOGEN, RECHT)),
-    lig('rechts_4', 'vrouw', 5697, 1914, yaw=183, armen=(NAAST, NAAST)),
-    lig('rechts_5', 'vrouw', 5751, 1890, yaw=180, armen=(NAAST, BUIK)),
-    lig('rechts_6', 'vrouw', 5978, 1903, yaw=181, rol=14, armen=(NAAST, NAAST)),
+    lig('knieen_op', 'man', 5558, 1884, yaw=-96, kin=10, rol=34, kop=1., benen=(dict(GEBOGEN, dij=(.06, -.68, -.73), scheen=(.0, .64, -.77)), dict(GEBOGEN, dij=(.08, -.48, -.87), scheen=(.0, .47, -.88))), armen=(DWARS, BORST),
+        lengte=1.09, driehoeken=6000, rok=(.618, .505), benen_dik=.006),
+    lig('rechts_1', 'man', 5266, 1854, yaw=178),
+    lig('rechts_2', 'man', 5388, 1850, yaw=182, armen=(BUIK, NAAST)),
+    lig('rechts_3', 'man', 5494, 1842, yaw=178, benen=(GEBOGEN, RECHT)),
+    lig('rechts_4', 'vrouw', 5697, 1910, yaw=183, armen=(NAAST, NAAST)),
+    lig('rechts_5', 'vrouw', 5750, 1885, yaw=180, armen=(NAAST, BUIK)),
+    lig('rechts_6', 'vrouw', 5976, 1904, yaw=181, rol=14, armen=(NAAST, NAAST)),
     lig('rechts_7', 'man', 6104, 1884, yaw=180, armen=(NAAST, NAAST)),
     # rechts van de fokkemast
-    dict(naam='fokke_staand', wat='man', dek='tussen', lengte=1.05, bekken=6204, yaw=(-20, -16, -20), hoofd=(8, 0), doek='wit',
-         been=dict(r=been((6192, 1856), (6192, 1800), -20), l=been((6214, 1856), (6214, 1800), 0)),
+    dict(naam='fokke_staand', wat='man', dek='tussen', lengte=1.02, bekken=6210, yaw=(-20, -16, -20), hoofd=(8, 0), doek='wit',
+         been=dict(r=been((6200, 0, .5), (6200, 1800), -20), l=been((6222, 0, .5), (6222, 1800), 0)),
          arm=dict(r=arm((6184, 1690, 1), (6184, 1730, -1)), l=arm((6228, 1690, 1), (6226, 1730, -1)))),
-    lig('fokke_onder', 'man', 6296, 1868, yaw=100, kin=6, armen=(BUIK, NAAST), lengte=.98),
+    lig('fokke_onder', 'man', 6252, 1872, huid=.45, yaw=100, kin=6, armen=(BUIK, NAAST), lengte=.98),
     # voorin
-    lig('boeg_boven', 'man', 6519, 1722, yaw=86, kin=4, dek='brits_boeg', armen=(BUIK, NAAST), lengte=.92),
-    lig('boeg_onder', 'man', 6455, 1906, yaw=87, kin=4, benen=(GEBOGEN, RECHT), armen=(BUIK, NAAST), lengte=.90),
+    lig('boeg_boven', 'man', 6531, 1707, yaw=86, kin=4, dek='brits_boeg', armen=(BORST, BUIK), lengte=.88, dik=.012, rok=(.622, .515)),
+    lig('boeg_onder', 'man', 6461, 1900, yaw=87, kin=4, benen=(RECHT, OPEN), armen=(BUIK, NAAST), lengte=.88, dik=.012, rok=(.615, .53)),
     # diep in het donker
-    ver('ver_0', 2795, 1838, yaw=172), ver('ver_00', 2576, 1748), ver('ver_1', 1609, 1800), ver('ver_2', 1745, 1798), ver('ver_3', 1868, 1796), ver('ver_4', 3362, 1838), ver('ver_5', 3727, 1838),
-    ver('ver_6', 3859, 1840), ver('ver_7', 4824, 1843), ver('ver_8', 4928, 1836, wat='vrouw'), ver('ver_9', 5970, 1816),
+    ver('ver_0', 2830, 1856, yaw=172), ver('ver_00', 2576, 1748), ver('ver_1', 1594, 1758), ver('ver_2', 1741, 1759), ver('ver_3', 1856, 1754), ver('ver_4', 3362, 1838), ver('ver_5', 3728, 1819),
+    ver('ver_6', 3859, 1822), ver('ver_7', 4824, 1843), ver('ver_8', 4928, 1836, wat='vrouw'), ver('ver_9', 5970, 1816),
     ver('plat_1', 1600, 1676, 'platform'), ver('plat_2', 1822, 1668, 'platform'), ver('plat_3', 2747, 1664, 'platform', wat='vrouw'),
-    ver('plat_4', 3316, 1672, 'platform'), ver('plat_5', 3644, 1672, 'platform'), ver('plat_6', 4470, 1674, 'platform'),
-    dict(naam='donker_zit_1', wat='man', dek='tussen', houding='zit', lengte=1.0, grof=True, driehoeken=1800, anker=('zit', 2243, 1812), yaw=(176, 176, 182),
-         bekken_helling=(-14, 0), doek='wit', borst=(20, 0), hoofd=(14, 0), been=dict(l=been((2230, 1790), (2224, 1740), 186), r=been((2258, 1790), (2262, 1740), 170)),
-         arm=dict(l=arm((2212, 1760, -1), (2222, 1752, 1)), r=arm((2274, 1760, -1), (2264, 1752, 1)))),
-    dict(naam='donker_zit_2', wat='man', dek='tussen', houding='zit', lengte=1.0, grof=True, driehoeken=1800, anker=('zit', 5768, 1818), yaw=(176, 170, 176),
-         bekken_helling=(-14, 0), doek='wit', borst=(20, 0), hoofd=(14, 0), been=dict(l=been((5752, 1796), (5748, 1746), 186), r=been((5782, 1796), (5786, 1746), 170)),
-         arm=dict(l=arm((5738, 1766, -1), (5748, 1758, 1)), r=arm((5798, 1766, -1), (5788, 1758, 1)))),
+    ver('plat_4', 3316, 1672, 'platform'), ver('plat_5', 3644, 1672, 'platform'), ver('ver_10', 2241, 1812), ver('ver_11', 5790, 1806),
+    ver('ver_12', 4300, 1832), ver('ver_13', 4445, 1818),
 ]

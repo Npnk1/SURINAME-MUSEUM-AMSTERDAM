@@ -576,6 +576,14 @@ if 'details' in ALLEEN:
     k = np.clip(.30 + .30 * g, 0, 1)[..., None]
     wit, plooi = lin(alb(np.array((252, 238, 216)) / 255.)), lin(alb(np.array((226, 200, 168)) / 255.))
     DET[y:y + h, x:x + w] = wit + (plooi - wit) * k * .7
+    # kroeshaar: donker, met fijne knobbels die net iets licht vangen
+    x, y, w, h = F.DOEK_PLEK['haar']
+    r_ = np.random.default_rng(12).standard_normal((h, w))
+    fy, fx = np.fft.fftfreq(h)[:, None] * h, np.fft.rfftfreq(w)[None] * w
+    f = np.hypot(fx, fy)
+    g = np.fft.irfft2(np.fft.rfft2(r_) * np.exp(-((f - 21) / 9.) ** 2), (h, w))
+    g = np.clip(g / g.std() / 1.6, -1, 1)[..., None]
+    DET[y:y + h, x:x + w] = np.where(g < 0, lin(alb(np.array((30, 27, 21)) / 255.)) * (1 + .55 * g), lin(alb(np.array((30, 27, 21)) / 255.)) * (1 - g) + lin(alb(np.array((50, 47, 37)) / 255.)) * g)
     x, y, w, h = F.DOEK_PLEK['effen']
     DET[y:y + h, x:x + w] = 1.
     bewaar(srgb(DET), 'details.png')
