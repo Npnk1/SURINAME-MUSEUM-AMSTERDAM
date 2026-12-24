@@ -440,7 +440,7 @@ class MB:
                   (kb, [(p.x - gx + .01, p.y - gz + .01) for p in q]), (0, 1, 0))
 
     def bord(s, hoeken, dik, hout='paneel', kl=None, naar=(0, -1, 0), rijen=1, fase=.006, mi='Hout_Planken',
-             verspring=0, gewicht=None, rug=True, delen=1, staand=False):
+             verspring=0, gewicht=None, rug=True, delen=1, staand=False, rand_kl=None):
         """Vlak bord met vier hoeken (lb, rb, ro, lo) en dikte. rijen: aantal planken onder elkaar (naad waterpas)."""
         lb, rb, ro, lo = [Vector(p) for p in hoeken]
         if staand:                            # nerf van boven naar onder
@@ -469,7 +469,7 @@ class MB:
                     s.los([P(a, t, dik) for a, t in q], [n_(a * W, (t - t0) / (t1 - t0)) for a, t in q], mi, k_,
                           (kr, [(a * W, t * H) for a, t in q]), -nrm)
         n_ = s.nerf(hout, dik)
-        k_ = kl or tint(.045)
+        k_ = rand_kl or kl or tint(.045)
         rnd = [(0, 0), (1, 0), (1, 1), (0, 1)]
         inn = [(fw, fh), (1 - fw, fh), (1 - fw, 1 - fh), (fw, 1 - fh)]
         om = 0.
@@ -1065,7 +1065,8 @@ def bouw_huid():
                     idx = [pt(*h) for h in hoek]
                     if len(set(idx)) < 3:
                         continue
-                    uv = [n_(x, 1 - (z - z0) / (z1 - z0)) for x, z in hoek]
+                    zacht = .115 if binnenkant and zm > 3.3 and mid < -9.2 and (r % 3 or zm > 4.4) else 0.
+                    uv = [n_(x, zacht + (1 - 2 * zacht) * (1 - (z - z0) / (z1 - z0))) for x, z in hoek]
                     s_ = [st(x, z) for x, z in hoek]
                     q = [Vector(mb.v[i]) for i in idx]
                     nn = (q[1] - q[0]).cross(q[2] - q[0]) + (q[2] - q[0]).cross(q[3] - q[0])
@@ -1108,12 +1109,16 @@ def bouw_huid():
         kl_ = tint(.05, (.30, .28, .26) if z0 > 1.9 else (.16, .14, .13))
         yv = .05 if 1.8 < z0 < 2.85 else .28
         q = [(x_aft(z0) + .02, yv, z0), (x_aft(z0) + .02, max(spiegel(z0), .3) + .08, z0), (x_aft(zt) + .02, max(spiegel(zt), .3) + .08, zt), (x_aft(zt) + .02, yv, zt)]
-        if z0 < 3.75:
+        if z0 < 3.45:
             mb.los(q, [n_(p[1], (p[2] - z0) / .12) for p in q], 'Hout_Planken', kl_, (k, [(p[1], p[2] - z0) for p in q]), (1, 0, 0))
-        if z0 > 2.9:
+        if 2.9 < z0 < 3.45:
             q = [(x_aft(z0) - .20, spiegel(z0) + .012, z0), (x_aft(z0) + .03, spiegel(z0) + .012, z0), (x_aft(zt) + .03, spiegel(zt) + .012, zt), (x_aft(zt) - .20, spiegel(zt) + .012, zt)]
             n_ = mb.nerf('huid')
             mb.los(q, [n_(p[0], 1 - (p[2] - z0) / .12) for p in q], 'Hout_Planken', (.16, .15, .17), (mb.kaart(.3, .13), [(p[0] - q[3][0] + .02, p[2] - z0) for p in q]), (0, -1, 0))
+        if z0 >= 3.45:
+            q = [(x_aft(z) + dx_, half_w(x_aft(z), z) + .017, z) for z, dx_ in ((z0, -.15), (z0, .004), (zt, .004), (zt, -.15))]
+            n_ = mb.nerf('huid')
+            mb.los(q, [n_(p[0], 1 - (p[2] - z0) / .12) for p in q], 'Hout_Planken', (.40, .36, .34), (mb.kaart(.2, .13), [(p[0] - q[3][0] + .02, p[2] - z0) for p in q]), (0, -1, 0))
     # potdeksel: donkere ceder strook op de rand van de boord
     for a, b, f in BOORD:
         xs = [max(a, x_aft(5.3) + .02), min(b, x_fwd(4.95) - .05)]
@@ -1153,6 +1158,7 @@ def bouw_snede():
     for naam in ('roer', 'spiegelplank', 'spiegellas', 'spiegelkop', 'roersteven', 'opvulhout_licht', 'opvulhout_donker'):
         y0, y1, hout, poly = F.PLATEN[naam]
         mb.plaat(poly, y0, y1, hout, .016 if naam == 'roer' else .010, fotokl=(1.15, 1.15, 1.12) if naam == 'roer' else (1, 1, 1),
+                 kl={'spiegelplank': (.25, .22, .25)}.get(naam),
                  zij_foto={'spiegellas': .30}.get(naam, 0.), wijk=(lambda x, z: .17 if x > F.X(845) and 1.90 < z < 2.85 else 0.) if naam == 'roersteven' else None)
     # donkere vulling achter de naad tussen roer en achtersteven
     mb.plaat([(622, 1446), (650, 1450), (700, 1552), (716, 1570), (735, 1612), (760, 1618), (780, 1618), (806, 1720), (850, 1820), (905, 1915),
@@ -1162,7 +1168,7 @@ def bouw_snede():
     poly = F.LAT_BOVEN + F.LAT_ONDER[::-1]
     mb.plaat(poly, -.004, .30, 'ceder', .005, kl=(1.0, .86, .80))
     # De spiegel loopt achter het voorste raam door tot de verre hoek, iets teruggelegd.
-    for naam, kl in (('spiegelplank', (.21, .185, .22)), ('spiegellas', (.17, .15, .18)), ('spiegelkop', (.17, .15, .18))):
+    for naam, kl in (('spiegelplank', (.80, .70, .66)), ('spiegellas', (.72, .62, .58)), ('spiegelkop', (.80, .70, .66))):
         poly = F.PLATEN[naam][3]
         q = sorted(poly, key=lambda p: p[1])
         rug = [p for p in poly]
@@ -1171,6 +1177,44 @@ def bouw_snede():
         r = [((u - 38) if u > gem(v) - 60 else u, v) for u, v in rug]
         mb.plaat(r, .33, 1.86, 'ceder', .004, foto=False, kl=kl, recht=True)
     mb.build('Achtersteven_Snijwerk', C_ROMP)
+
+    # Binnenkant van de spiegel, zoals je hem op de foto ziet: ceder tegen de snede, dan een grauwere plank en een lichte tegen de
+    # boord. Bovenaan ligt over het midden een licht paneel. De randen zijn lijnen (u, v) uit de foto.
+    mb = MB(1.2)
+    def op_wand(u, v):
+        a, b = 0., 2.3
+        for _ in range(30):
+            y = (a + b) / 2
+            p = F.plek(u, v, y)
+            if p[0] > x_aft(p[2]) - .085:
+                a = y
+            else:
+                b = y
+        return Vector(F.plek(u, v, a))
+    lyn = lambda *p: lijn([(v, u) for u, v in p])
+    L0 = lambda v: F.U(x_aft(F.Z(v))) + 6
+    L1 = lyn((577, 880), (585, 920), (625, 1030), (655, 1105), (665, 1180), (725, 1330), (749, 1400))
+    L2 = lyn((648, 880), (670, 940), (735, 1115), (790, 1250), (825, 1345), (845, 1400))
+    L3 = lyn((694, 880), (718, 940), (818, 1180), (878, 1330), (908, 1400))     # iets voorbij de hoek: het laatste stuk zit achter de boord
+    SL = lyn((440, 880), (540, 975), (655, 1103), (690, 1140), (745, 1200), (790, 1250), (842, 1305), (890, 1356), (940, 1400))   # rand van de schaduw
+    k = mb.kaart(2.1, 2.2)
+    for l_, r_, va, vb, kl, hout in ((L0, L1, 880, 1400, (.143, .115, .124), 'ceder'), (L1, L2, 880, 1115, (1.05, .80, .68), 'ceder'),
+                                     (L2, L3, 880, 1115, (.66, .42, .27), 'ceder'),
+                                     (lambda v: max(L1(v), SL(v)), L3, 1115, 1400, (.476, .38, .306), 'ceder'),
+                                     (L1, lambda v: min(L2(v), SL(v)), 1115, 1400, (.165, .140, .205), 'ceder'),
+                                     (L2, lambda v: min(L3(v), SL(v)), 1240, 1400, (.38, .37, .31), 'ceder')):
+        n_ = mb.nerf(hout)
+        m = max(1, round((vb - va) / 14))
+        for i in range(m):
+            v0, v1 = va + (vb - va) * i / m, va + (vb - va) * (i + 1) / m
+            h = [(l_(v0), v0), (r_(v0), v0), (r_(v1), v1), (l_(v1), v1)]
+            if h[1][0] - h[0][0] < .5 and h[2][0] - h[3][0] < .5:
+                continue
+            h[0], h[3] = (min(h[0][0], h[1][0] - .2), v0), (min(h[3][0], h[2][0] - .2), v1)
+            q = [op_wand(*p) for p in h]
+            mb.los(q, [n_(p.z, min(max(p.y / .72 % 1., .02), .98) if r_ is not L1 else p.y / 1.12) for p in q], 'Hout_Planken', kl,
+                   (k, [(p.y, p.z - 3.3) for p in q]), (1, -.2, 0))
+    mb.build('Kajuit_Spiegel', C_ROMP)
 
     # lichte blokjes met open vakken ertussen
     mb = MB()
@@ -1269,6 +1313,7 @@ def dek(naam, zf, xa, xb, gaten=(), y0=.19, plank=.19, dik=.05, schuin=0., hel=0
 G_LADDER = (F.X(1968), F.X(2288), -.1, .70)
 G_LUIK = (F.X(4072), F.X(4698), -.1, .87)
 G_KLEIN = (F.X(5255), F.X(5577), -.1, .47)
+G_ACHTER = (F.X(1962), F.X(2287), -.1, .70)
 G_TUSSEN = (F.X(1959), F.X(2288), -.1, .55)
 G_RUIM = (F.X(3962), F.X(4677), -.1, .56)
 
@@ -1277,7 +1322,7 @@ def bouw_dekken():
     dek('Dek_Ruim_Vloer', lambda x: Z_RUIM - .012, F.X(2300), F.X(6150), y0=.0, kl=(1.02, 1.0, .95), onder=False)
     dek('Dek_Tussendek', Z_TUSSEN, F.X(870), F.X(6815), (G_TUSSEN, G_RUIM), rand=F.DEKRANDEN['tussendek'], kl=(.70, .58, .60))
     dek('Dek_Opperdek', Z_OPPER, F.X(712), F.X(6975), (G_LADDER, G_LUIK, G_KLEIN), rand=F.DEKRANDEN['opperdek'], kl=(.88, .82, .82))
-    dek('Dek_Achterdek', Z_ACHTER, F.X(434), F.X(3140), rand=F.DEKRANDEN['achterdek'],
+    dek('Dek_Achterdek', Z_ACHTER, F.X(434), F.X(3140), (G_ACHTER,), rand=F.DEKRANDEN['achterdek'],
         hel=KIM, kl=(.88, .80, .80))
     dek('Dek_Bak', Z_BAK, X_BAK0, F.X(7150), ((3., 4.42, 2.30, 4.),), rand=F.DEKRANDEN['bak'], schuin=-.175, kl=(.74, .68, .70))
     # kopse plank langs het schuine begin van de bak
@@ -1339,6 +1384,8 @@ def bouw_kajuiten():
     mb.bord((rb, s0, s1, ro), .045, 'paneel', rijen=1, kl=(1.16, 1.02, 1.04))
     e0, e1 = Vector((s0.x + .02, 2.32, za(s0.x, 2.32))), Vector((s1.x + .02, 2.32, zo(s1.x)))
     mb.bord((s0, e0, e1, s1), .045, 'paneel', naar=(1, -.2, 0), rijen=1, kl=(1.0, .98, .95))
+    mb.build('Kajuit_Bord', C_INT)
+    mb = MB()
     # wand met de paneeldeur
     y = F.diepte(-6.6, 1510, zo(-6.6))
     lb, rb, ro, lo = hoek(1762, 1005, y), hoek(2433, 1023, y), hoek(2409, 1511, y), hoek(1757, 1508, y)
@@ -1346,7 +1393,7 @@ def bouw_kajuiten():
         p.z = za(p.x, p.y)
     for p in (lo, ro):
         p.z = zo(p.x)
-    mb.bord((lb, rb, ro, lo), .045, 'paneel', rijen=3, kl=(1.45, 1.24, 1.36))
+    mb.bord((lb, rb, ro, lo), .045, 'paneel', rijen=3, kl=(1.26, 1.24, 1.38))
     for u, v in ((1767, 1040), (1767, 1215), (1767, 1474), (2423, 1057), (2406, 1275), (2400, 1482), (2392, 1410)):
         p = hoek(u, v, y - .002)
         mb.draai(p, p + Vector((0, -.004, 0)), [(0, .013), (1, .011)], 10, 'IJzer', (.05, .04, .035), dicht=(0, 1))
@@ -1370,7 +1417,7 @@ def bouw_kajuiten():
                 .02, 'ceder', kl=tint(.05, rood), rug=False, fase=.004)
     for u0, u1 in ((2024, 2068), (2092, 2136)):
         mb.bord((P(u0, 1240, .02), P(u1, 1240, .02), P(u1 - 2, 1301, .02), P(u0 - 2, 1301, .02)), .01, 'paneel', kl=(.34, .32, .38), rug=False, fase=.008)
-    mb.bord((P(2018, 1326, .02), P(2139, 1326, .02), P(2132, 1490, .02), P(2011, 1490, .02)), .01, 'dek', kl=(.80, .70, .66), rug=False, fase=.008, rijen=4, staand=True)
+    mb.bord((P(2018, 1326, .02), P(2139, 1326, .02), P(2132, 1490, .02), P(2011, 1490, .02)), .01, 'dek', kl=(.62, .54, .57), rug=False, fase=.008, rijen=4, staand=True)
     p = P(2023, 1492, .034)
     mb.draai(p, p + Vector((0, -.03, 0)), [(0, .008), (.4, .008), (.5, .016), (1, .012)], 10, 'IJzer', (.42, .38, .34))
 
@@ -1403,7 +1450,7 @@ def bouw_kajuiten():
         ztv = zt if ztv is None else ztv
         q = [Vector((xt0, 0, zt)), Vector((xt0, y1, ztv)), Vector((xb0, y1, zb)), Vector((xb0, 0, zb))]
         d = (xt1 - xt0 + xb1 - xb0) / 2
-        mb.bord(q, d, hout, naar=(-1, 0, 0), rijen=rijen, kl=kl, fase=.007)
+        mb.bord(q, d, hout, naar=(-1, 0, 0), rijen=rijen, kl=tuple(a * b for a, b in zip(kl, (.54, .56, .53))), rand_kl=kl, fase=.007)
     schot(x0, x1, x0b, x1b, z1, z0, w, 'paneel', (1.0, .97, .92), ztv=z1 - KIM * w, rijen=3)
     # schot aan het einde van het achterdek, van staande delen
     xt0, xt1, xb0, xb1 = F.X(3181), F.X(3199), F.X(3175), F.X(3195)
@@ -1415,7 +1462,10 @@ def bouw_kajuiten():
         top = lambda y_: zt + (5.24 - zt) * y_ / w
         q = [Vector((xt0, b, top(b))), Vector((xt0, a, top(a))), Vector((xb0, a, zb)), Vector((xb0, b, zb))]
         # nerf loopt omhoog: hoeken een slag gedraaid
-        mb.bord((q[1], q[2], q[3], q[0]), .06, 'ceder' if i else 'dek', naar=(-1, 0, 0), kl=tint(.05, (.54, .58, .55)), fase=.003)
+        mb.bord((q[1], q[2], q[3], q[0]), .06, 'ceder' if i else 'dek', naar=(-1, 0, 0), kl=tint(.05, (1.50, 1.52, 1.46)), rand_kl=(.54, .58, .55), fase=.003)
+    x0_, x1_ = F.X(3126), F.X(3184)
+    mb.bord((Vector((x0_, .16, achter(x0_, .16) - .004)), Vector((x1_, .16, achter(x1_, .16) - .004)), Vector((x1_, w - .04, achter(x1_, w) - .004)),
+             Vector((x0_, w - .04, achter(x0_, w) - .004))), .045, 'dek', naar=(0, 0, 1), rijen=1, kl=(.9, .88, .86))
     # deur met ruitjes in dat schot, gezien op de kant
     xd = lambda z: xb0 + (xt0 - xb0) * (z - zb) / (zt - zb) - .004
     def dlat(ya, yb, za_, zb_, dk, hout, kl):
@@ -1581,6 +1631,19 @@ def bouw_trappen():
               (2290, 981), (2200, 977), (2080, 970), (1975, 963)], .0, .047, 'grenen', .005, foto=False, kl=(1.0, .97, .92))
     for u0, u1, v0, v1 in ((1956, 1966, 963, 978), (2281, 2291, 980, 997)):
         mb.blok(X_(u0), X_(u1), .012, .70, Z_(v1), Z_(v0), 'ceder', 'y', kl=(.36, .30, .32), koppen=(1, 0))
+    # het luik in het achterdek is van voren open: donkere onderkant van het rooster, achterrand en een regel ervoor
+    a, b, zd = X_(1966), X_(2281), lambda x: Z_ACHTER(x) + .016
+    k = mb.kaart(b - a, .70, .5)
+    n_ = mb.nerf('ceder')
+    mb.los([(a, .047, zd(a)), (b, .047, zd(b)), (b, .70, zd(b)), (a, .70, zd(a))], [n_(a, .1), n_(b, .1), n_(b, .9), n_(a, .9)], 'Hout_Planken', (.30, .20, .17),
+           (k, [(0, 0), (b - a, 0), (b - a, .653), (0, .653)]), (0, 0, -1))
+    for i in range(14):
+        x = a + (b - a) * (i + .5) / 14
+        mb.balk((x, .06, zd(x) - .012), (x, .69, zd(x) - .012), .026, .022, 'ceder', (0, 0, 1), .003, koppen=(1, 0), kl=(.44, .32, .28), gewicht=.6)
+    p, q = F.plek(1966, 984, .68), F.plek(2281, 1002, .68)
+    mb.balk(p, q, .03, .15, 'ceder', (0, 0, 1), .004, koppen=(0, 0), kl=(.25, .17, .15), gewicht=.6)
+    p, q = F.plek(2003, 996, .60), F.plek(2272, 1011, .60)
+    mb.balk(p, q, .03, .026, 'ceder', (0, 0, 1), .004, koppen=(0, 0), kl=(.62, .46, .40), gewicht=.8)
     mb.build('Luik_Rooster', C_INT)
     mb = MB(.3)
     for q in ROOSTER_BODEM:
@@ -1921,6 +1984,18 @@ def helderheid(naam, u, v):
     return r
 
 
+def zacht(naam, u, v, r=2.6):
+    """Helderheid, uitgesmeerd over een paar draden stof: voor zachte plooien."""
+    s = w = 0.
+    for i in range(-2, 3):
+        for j in range(-2, 3):
+            g = math.exp(-(i * i + j * j) / 3.)
+            c = detail_kleur(naam, u + i * r, v + j * r)
+            s += g * (.2126 * c[0] + .7152 * c[1] + .0722 * c[2])
+            w += g
+    return s / w
+
+
 def gelijk(poly, n):
     """Verdeelt een gesloten veelhoek in n punten op gelijke afstand."""
     p = np.array(poly, float)
@@ -1948,7 +2023,7 @@ LINNEN = (.94, .92, .87)
 def bouw_zak(naam, z):
     """Opgerold doek. De kop volgt de rand uit de foto; plooien liggen dieper naarmate ze in de foto donkerder zijn."""
     mb = MB(1.3)
-    tegel, n = 'zak_' + naam, 44
+    tegel, n = 'zak_' + naam, 72
     rand_ = gelijk(z['kop'], n)
     kop = [tuple(p) for p in rand_]
     m = rand_.mean(0)
@@ -1959,17 +2034,17 @@ def bouw_zak(naam, z):
     u0, v1 = rand_[:, 0].min(), rand_[:, 1].max()
     st = lambda p: ((p[0] - u0) * k + .01, (v1 - p[1]) * k + .01)
     ringen = []
-    for f in (1., .93, .84, .73, .60, .46, .31, .16):
+    for f in (1., .965, .92, .865, .80, .735, .67, .60, .53, .46, .39, .32, .25, .18, .11):
         rij = []
         for p in rand_:
             q = m + (p - m) * f
-            g = min(helderheid(tegel, *q) / wit, 1.1)
-            y = y0 + (.014 if f == 1 else .10 * (1 - g) * smooth01(1.02, .86, f) + .025 * (1 - f))
+            g = min(zacht(tegel, *q) / wit, 1.1)
+            y = y0 + (.020 if f == 1 else .006 if f > .96 else .055 * (1 - g) * smooth01(1.02, .86, f) * smooth01(.02, .36, f) + .012 * (1 - f))
             rij.append((q, len(mb.v)))
             mb.v.append(F.plek(q[0], q[1], y))
         ringen.append(rij)
     mid = len(mb.v)
-    mb.v.append(F.plek(m[0], m[1], y0 + .025 + .10 * (1 - min(helderheid(tegel, *m) / wit, 1.1))))
+    mb.v.append(F.plek(m[0], m[1], y0 + .012))
     uvd = lambda p: F.uv_detail(tegel, p[0], p[1])
     for r0, r1 in zip(ringen, ringen[1:]):
         for i in range(n):
@@ -1998,7 +2073,7 @@ def bouw_zak(naam, z):
             q = q + e * ((9 * ruis.noise(w) - 9 * abs(ruis.noise(w * 2.1))) * smooth01(0, .35, t))
             pl.append(q)
             rij.append(len(mb.v))
-            mb.v.append(F.plek(q[0], q[1], y0 + .014 + lang * t))
+            mb.v.append(F.plek(q[0], q[1], y0 + .020 + lang * t))
         alle.append(rij)
         plekken.append(pl)
     for a in range(len(ts) - 1):
@@ -2022,7 +2097,7 @@ def bouw_zak(naam, z):
 def bouw_lap(naam, z):
     """Lang stuk doek dat over de vaten ligt: voorkant uit de foto, bol naar voren, bovenkant naar achteren."""
     mb = MB(1.3)
-    tegel, nu, nv = 'zak_' + naam, 40 if naam == '14' else 22, 9
+    tegel, nu, nv = 'zak_' + naam, 60 if naam == '14' else 34, 12
     bo, on = z['boven'], z['onder']
 
     def punt(i, j):
@@ -2035,9 +2110,9 @@ def bouw_lap(naam, z):
         u, v = punt(i, j)
         s = j / nv
         y = z['y'] + (.08 * (1 - s / .25) ** 2 if s < .25 else z['diep'] * ((s - .25) / .75) ** 1.7)
-        g = min(helderheid(tegel, u, v) / .62, 1.1)
+        g = min(zacht(tegel, u, v) / .62, 1.1)
         rnd = min(i, nu - i) / nu
-        return F.plek(u, v, y + .10 * (1 - g) + .10 * smooth01(.05, 0, rnd))
+        return F.plek(u, v, y + .055 * (1 - g) + .10 * smooth01(.05, 0, rnd))
     W, H = (bo[-1][0] - bo[0][0]) / 315, .45
     uvf = lambda i, j: [F.uv_detail(tegel, *punt(*q)) for q in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))]
     mb.rooster(P, uvf, nu, nv, W, H, 'Doek_Foto', (1, 1, 1), naar=(0, -1, .3))
@@ -2139,8 +2214,9 @@ def klont(naam, coll, delen, kleur, mi, voxel=.016, glad=5, doel=3000, uvf=None)
     uit.materials.append(M[mi])
     uit.polygons.foreach_set('use_smooth', [True] * len(uit.polygons))
     kl = uit.color_attributes.new('Tint', 'FLOAT_COLOR', 'POINT')
+    vf = kleurverloop(naam, np.array([mi] * len(uit.vertices)), np.array([v.co[:] for v in uit.vertices]))
     for i, v in enumerate(uit.vertices):
-        kl.data[i].color = (*(kleur(v.co, v.normal) if callable(kleur) else kleur), 1.)
+        kl.data[i].color = (*(a * b for a, b in zip(kleur(v.co, v.normal) if callable(kleur) else kleur, vf[i])), 1.)
     uit.color_attributes.active_color = kl
     if uvf:
         uv = uit.uv_layers.new(name='UVMap')
@@ -2566,6 +2642,22 @@ def bouw_figuren():
             groep = [FG.figuur(p) for p in lijst if FG.kant(p) == kant]
             ob = FG.bouw(naam + ('_Achter' if kant == 'links' else '_Voor'), groep, C_FIG, [M['Fig_Huid'], M['Fig_Stof'], M['Fig_Lak'], M['Fig_Haar']])
             ob['oog'] = kant
+            # kleine bijstelling van huid, haar en doek op de foto
+            me = ob.data
+            namen_ = np.array([m.name for m in me.materials])
+            mi_, tel_, hoek_ = [np.zeros(k, np.int32) for k in (len(me.polygons), len(me.polygons), len(me.loops))]
+            me.polygons.foreach_get('material_index', mi_)
+            me.polygons.foreach_get('loop_total', tel_)
+            me.loops.foreach_get('vertex_index', hoek_)
+            per_punt = np.empty(len(me.vertices), object)
+            per_punt[hoek_] = np.repeat(namen_[mi_], tel_)
+            co_, kl_ = np.zeros(len(me.vertices) * 3, np.float32), np.zeros(len(me.vertices) * 4, np.float32)
+            me.vertices.foreach_get('co', co_)
+            laag_ = me.color_attributes['Tint']
+            laag_.data.foreach_get('color', kl_)
+            kl_ = kl_.reshape(-1, 4)
+            kl_[:, :3] *= kleurverloop(ob.name, per_punt.astype(str), co_.reshape(-1, 3))
+            laag_.data.foreach_set('color', kl_.ravel())
 
 
 # ------------------------------------------------------------------ ankers voor de informatiepunten
@@ -2647,6 +2739,25 @@ def lamp(naam, plaats, sterkte, maat, op=None, af=None, boven=None, onder=None, 
     return ob
 
 
+def vul(naam, namen, richting, sterkte, kleur):
+    """Zacht vullicht zonder schaduw, alleen voor de genoemde onderdelen: het licht dat in een klein hok heen en weer kaatst."""
+    ld = bpy.data.lights.new(naam, 'SUN')
+    ld.energy, ld.color, ld.angle = sterkte, kleur, 1.
+    ld.use_shadow = False
+    ob = bpy.data.objects.new(naam, ld)
+    C_LICHT.objects.link(ob)
+    ob.rotation_euler = (-Vector(richting)).to_track_quat('Z', 'Y').to_euler()
+    oud = bpy.data.collections.get('Ontvangt_' + naam)
+    if oud:
+        bpy.data.collections.remove(oud)
+    c = bpy.data.collections.new('Ontvangt_' + naam)
+    for n in namen:
+        if n in bpy.data.objects:
+            c.objects.link(bpy.data.objects[n])
+    ob.light_linking.receiver_collection = c
+    return ob
+
+
 # De plaats van de lampen is teruggerekend uit de schaduwen op de foto: de schaduw van een paal op de vloer wijst precies
 # van de lamp af. Achter en in het midden komt het licht van rechts, voor van links; bij het grote luik liggen er twee
 # schaduwen naast elkaar. Een steile lamp maakt de voorste strook van de vloeren lichter. Verder is er bijna geen
@@ -2664,8 +2775,11 @@ def bouw_licht():
     lamp('Licht_Voor', (-17.9, -20., 28.8), 169, .50, op=(-2.4, 3.4), af=(4., 20.), mik=-.3, tot=(6.5, 6.9))
     # voorbij de fokkemast: boven de bak valt het licht iets steiler in dan eronder
     lamp('Licht_Boeg', (-17.9, -20., 28.8), 169, .50, op=(6.5, 6.9), af=(4., 20.), mik=-.3, onder=(4.50, 4.62))
-    lamp('Licht_Bak', (-17.9, -20., 33.4), 185, .50, op=(6.5, 6.9), af=(4., 20.), mik=-.3, boven=(4.50, 4.62))
+    lamp('Licht_Bak', (-18.1, -20., 35.5), 185, .50, op=(6.5, 6.9), af=(4., 20.), mik=-.3, boven=(4.50, 4.62))
     lamp('Licht_Boven', (-3.6, -5.5, 18.2), 60, .30, op=(-6.2, -4.4), af=(-2.2, .4))
+    vul('Vul_Bord', ('Kajuit_Bord',), (.2, 1., -.2), .18, (1., 1., 1.))
+    vul('Vul_Kajuit', ('Kajuit_en_Schotten',), (0., 1., -.2), .125, (0., .25, 1.))
+    vul('Vul_Spiegel', ('Kajuit_Spiegel',), (-.8, .5, -.3), .30, (.55, 1., 1.))
     w = sc.world or bpy.data.worlds.new('World')
     sc.world = w
     try:
@@ -2747,9 +2861,13 @@ def bouw_camera():
     cm.update()
 
 
+# Op de foto wordt niets helemaal zwart: glas en lens strooien wat warm licht over het donker. Ook in de viewer.
+SLUIER = (.0045, .0019, .0004)
+
+
 def kromme(a):
     """Licht -> beeld (sRGB), dezelfde kromme als in de viewer."""
-    a = 1 - np.exp(-np.maximum(a, 0))
+    a = 1 - np.exp(-np.maximum(a, 0) - np.array(SLUIER, np.float32))
     return np.where(a > .0031308, 1.055 * a ** (1 / 2.4) - .055, a * 12.92)
 
 

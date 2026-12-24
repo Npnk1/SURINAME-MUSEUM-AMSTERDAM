@@ -533,7 +533,7 @@ if 'details' in ALLEEN:
         if naam.startswith('zak_'):
             # linnen: alleen de plooien blijven over, niet de lamp van het museum
             zacht = vervaag(L ** 3, 17) ** (1 / 3)
-            v_ = np.clip(L / zacht, .10, 1.06) ** .85
+            v_ = np.clip(L / zacht, .10, 1.06) ** 1.12
             wit, plooi = lin(alb((.945, .915, .82))), lin(alb((.94, .85, .69)))
             k = np.clip((v_ - .2) / .7, 0, 1)[..., None]
             t = (plooi * (1 - k) + wit * k) * v_[..., None]
