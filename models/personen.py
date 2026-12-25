@@ -89,7 +89,7 @@ BEMANNING = [
     dict(naam='wacht_schot', wat='bemanning', dek='opper', kruin=1140, bekken=5229, yaw=(-86, -68, -98), borst=(-3, 0), hoofd=(-6, 0),
          been=dict(r=been((5199, 1435), (5204, 1352), -104), l=been((5230, 1446), (5230, 1356), -98)),
          arm=dict(r=arm((5203, 1231, -1), (5166, 1243, -1), hand=(5150, 1250, -.02), **VUIST), l=arm((5257, 1252, -1), (5234, 1297, -1), hand=(5222, 1312, -.02), **VUIST)),
-         spullen=[('stok', 'r', [(5156, 1262, -.02), None, (5146, 1232, -.05), (5130, 1197, -.08)], .008),
+         spullen=[('stok', 'r', [None, (5146, 1232, -.05), (5130, 1197, -.08)], .008),
                   ('touw', 'r', [(5130, 1197, -.08), (5113, 1214, -.05), (5118, 1240, .0), (5136, 1268, .05), (5154, 1282, .10)], .0045)]),
     dict(naam='wacht_achter', wat='bemanning', dek='achter', bekken=896, yaw=(72, 76, 106), borst=(-4, 0), hoofd=(-12, 0), lengte=1.18, hemd=.580,
          been=dict(r=been((870, 0, 1.32), (883, 802), 84), l=been((915, 0, 1.46), (930, 811), 84)),
@@ -138,7 +138,8 @@ WIJD = dict(dij=(.21, -.04, -1), scheen=(.10, .03, -1), voet_voor=-24)
 RECHT = dict(dij=(.05, -.02, -1), scheen=(.01, .03, -1), voet_voor=-56)
 OPEN = dict(dij=(.14, -.04, -1), scheen=(.05, .03, -1), voet_voor=-54)
 GEBOGEN = dict(dij=(.12, -.74, -.67), scheen=(.02, .66, -.75), voet_voor=20)
-NAAST = dict(elleboog=(.20, .08, -1), pols=(-.04, -.14, -1), los=True)
+NAAST = dict(elleboog=(.13, .10, -1), pols=(-.08, -.06, -1), los=True)
+ACHTER = dict(elleboog=(.55, .04, -.80), pols=(-.38, .10, .92), los=True)          # hand achter het hoofd, elleboog naar buiten
 BUIK = dict(elleboog=(.34, .14, -.95), pols=(-.72, -.42, -.52), los=True)
 HOOFD = dict(elleboog=(.92, .06, .38), pols=(-.55, .06, .83), los=True)
 SCHOOT = dict(elleboog=(.30, .02, -.95), pols=(-.66, -.52, -.54), los=True)
@@ -151,7 +152,7 @@ def spiegel(d):
     return {k: ((-v[0],) + tuple(v[1:]) if k in ('dij', 'scheen', 'elleboog', 'pols') else v) for k, v in d.items()}
 
 
-def lig(naam, wat, u, v, yaw=180, benen=(RECHT, RECHT), armen=(NAAST, NAAST), lengte=1.05, kin=32, draai=0, rol=0, **k):
+def lig(naam, wat, u, v, yaw=180, benen=(RECHT, RECHT), armen=(NAAST, NAAST), lengte=1.0, kin=4, draai=0, rol=0, **k):
     """Op de rug. u, v: midden van het haar op de foto. yaw 180: hoofd naar de kijker, 90: hoofd naar achteren, -90: naar de boeg.
     kin: hoeveel de kin op de borst rust. draai: hoofd opzij. rol: lichaam op zijn zij."""
     d = dict(naam=naam, wat=wat, dek='tussen', houding='lig', lengte=lengte, anker=('kruin', u, v, .056), yaw=(yaw, yaw, yaw),
@@ -164,7 +165,7 @@ def lig(naam, wat, u, v, yaw=180, benen=(RECHT, RECHT), armen=(NAAST, NAAST), le
 def ver(naam, u, v, dek='tussen', wat='man', **k):
     """Mensen diep in het donker: weinig driehoeken, op de foto is alleen hun doek te zien."""
     plat = dict(RECHT, voet_voor=-62)
-    return lig(naam, wat, u, v, dek=dek, lengte=1.0, grof=True, driehoeken=1100, benen=(plat, plat), huid=.26, doek_kl=(.62, .56, .48), **k)
+    return lig(naam, wat, u, v, dek=dek, kin=32, grof=True, driehoeken=1100, benen=(plat, plat), huid=.26, doek_kl=(.62, .56, .48), **k)
 
 
 TUSSENDEK = [
@@ -207,9 +208,9 @@ TUSSENDEK = [
     lig('rij_2', 'man', 1757, 1880, yaw=176, benen=(RECHT, OPEN)),
     lig('rij_3', 'man', 1868, 1882, yaw=179, benen=(GEBOGEN, RECHT), armen=(NAAST, NAAST)),
     lig('rij_4', 'vrouw', 1952, 1857, yaw=167, armen=(BUIK, NAAST), rol=-22, lengte=.98),
-    lig('rij_5', 'man', 2146, 1861, yaw=181, armen=(HOOFD, NAAST)),
+    lig('rij_5', 'man', 2146, 1861, yaw=181, armen=(ACHTER, NAAST)),
     lig('rij_6', 'man', 2377, 1868, yaw=174, armen=(HOOFD, NAAST)),
-    lig('rij_7', 'man', 2522, 1877, yaw=177, armen=(dict(NAAST, elleboog=(.62, .04, -.8), pols=(.10, -.10, -1)), NAAST)),
+    lig('rij_7', 'man', 2522, 1877, yaw=177, armen=(ACHTER, NAAST)),
     lig('achter_mast', 'man', 3228, 1832, yaw=182),
     lig('achter_vrouw', 'man', 3586, 1830, yaw=192, huid=.22, doek_kl=(.10, .08, .06)),
     # in de lengte van het schip

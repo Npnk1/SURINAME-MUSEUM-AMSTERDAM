@@ -43,6 +43,15 @@ def lees(pad):
     return np.ascontiguousarray(a, dtype=np.float32)
 
 
+def scherp(a, kracht=.8):
+    """Haalt de fijne nerf terug die bij het omrekenen zacht wordt. Blijft bij de lichtste en donkerste buur, dus zonder randen."""
+    buur = np.stack([np.roll(a, (i, j), (0, 1)) for i in (-1, 0, 1) for j in (-1, 0, 1)])
+    zacht = np.tensordot(np.array([1, 2, 1, 2, 4, 2, 1, 2, 1], np.float32) / 16, buur, 1)
+    lo, hi = buur.min(0), buur.max(0)
+    ruim = .2 * (hi - lo)
+    return np.clip(a + kracht * (a - zacht), lo - ruim, hi + ruim)
+
+
 def bewaar(a, naam, maat=None):
     a = np.ascontiguousarray(np.clip(a, 0, 1), dtype=np.float32)
     b = ImageBuf(oiio.ImageSpec(a.shape[1], a.shape[0], a.shape[2], 'float'))
@@ -51,6 +60,9 @@ def bewaar(a, naam, maat=None):
         b = ImageBufAlgo.resize(b, filtername='lanczos3', roi=ROI(0, maat[0], 0, maat[1], 0, 1, 0, a.shape[2]))
     if naam.split('.')[0] not in ALLEEN:
         return
+    q = np.ascontiguousarray(np.clip(scherp(np.asarray(b.get_pixels(oiio.FLOAT), np.float32)), 0, 1), dtype=np.float32)
+    b = ImageBuf(oiio.ImageSpec(q.shape[1], q.shape[0], q.shape[2], 'float'))
+    b.set_pixels(ROI(), q)
     b.write(os.path.join(UIT, naam), 'uint8')
     print(naam, maat or a.shape[1::-1])
 
@@ -474,7 +486,7 @@ if 'rond' in ALLEEN:
     HULP = {'A3': 'A4', 'L4': 'L1', 'C1': 'D1', 'C2': 'D4', 'C3': 'D3', 'C4': 'A4', 'D2': 'D1', 'D5': 'D1', 'F1': 'G2', 'F2': 'G3',
             'F3': 'G2', 'G1': 'G2', 'G4': 'G3', 'H1': 'G3', 'H2': 'G2', 'H3': 'G2', 'S4': 'S5'}
     # helemaal bedekt: gespiegelde tekening van een vrij vat, iets anders van kleur
-    LEEN = {'B1': ('L2', (1.02, 1.0, .96)), 'E1': ('G3', (.90, .78, .74)), 'E2': ('G4', (.90, .84, .80)), 'F4': ('F3', (.90, .84, .80)),
+    LEEN = {'B1': ('L2', (1.02, 1.0, .96)), 'E1': ('D2', (.95, .92, .95)), 'E2': ('G4', (.90, .84, .80)), 'F4': ('F3', (.90, .84, .80)),
             'G5': ('G2', (.92, .88, .84)), 'S0': ('S3', (1, 1, 1)), 'S1': ('S5', (1, 1, 1)), 'S2': ('S5', (.9, .8, .8))}
     # de hoepels van de rijen rechts staan in de foto iets scheef; in de tegel moeten ze recht staan
     SCHEEF = {'F1': 9, 'F2': 14, 'F3': 15, 'G1': 16, 'G2': 18, 'G3': 19, 'G4': 18, 'H1': 8, 'H2': 14, 'H3': 26}
@@ -563,7 +575,8 @@ if 'rond' in ALLEEN:
         klaar[n] = (vul_vat(n, klaar), np.ones((VH, VB), bool))
     for i, n in enumerate(F.VAT_TEGEL):
         if n in LEEN:
-            tegel = klaar[LEEN[n][0]][0][::-1, ::-1] * np.array(LEEN[n][1], np.float32)
+            # van E1 zie je het linker uiteinde: daar horen de banden te zitten, dus dat vat wordt alleen gekanteld
+            tegel = klaar[LEEN[n][0]][0][::-1, ::1 if n == 'E1' else -1] * np.array(LEEN[n][1], np.float32)
         else:
             tegel = klaar[n][0]
         x, y = (i % 8) * VB, (i // 8) * VH

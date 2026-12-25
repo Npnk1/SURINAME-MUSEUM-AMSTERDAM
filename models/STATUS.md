@@ -1,5 +1,28 @@
 # De Vigilantie · museum model
 
+## State on 2026-12-25 (read this first; the sections below are from 23 December)
+
+The script, `vigilantie-wip.blend`, the textures and `vigilantie.glb` belong together again (7.3 MB, light baked at 160 samples).
+
+New since the last commit: gratings, bars and light dots of the main hatch, forecastle ladder and rail, lying people in the tween deck,
+stern end of the tween deck, sacks 03 and 14, lit bow wall with its own lamp, light dots on the barrels, sharper wood grain.
+Parts with their own lamp are baked separately (`APART` and `DEMPER` in `build_vigilantie.py`); otherwise that light is missing in the browser.
+
+Checked: compared with the photo in the browser in 21 tiles, one bake before this one. This GLB loads in `schip.html` without console errors
+(window 1024 px wide); the screenshot was taken during the fade from photo to model, so the final view on the page still has to be looked at.
+
+Still to do:
+1. Look at this GLB once more in the photo framing and from all sides (bulkhead at the end of the quarterdeck: were the light speckles removed?).
+2. Check `schip.html` and `docent-schip.html` at 1280 px and 390 px, including the deck buttons, zoom, rotate and photo mode.
+3. Optional: final bake with more samples: `bak_lichtkaart(4096, 320)`, `bak_hoekpunten(384, 1)`, `schrijf_glb(...)`.
+4. `vigilantie-preview.png` and `.webp` still show the previous model: make them again (2000x800 and 1200x480).
+5. `CREDITS.md` still says that no photo pixels are used. That is no longer true: the textures come from our own photo. Also credit MPFB / MakeHuman (CC0).
+6. Rewrite the sections below.
+
+Known differences from the photo: the "do not touch" sign is left out on purpose; the second view of the seated person left of the main mast and one
+rail post are missing (seam in the panorama photo); the background of the tween deck is lighter; shirts have softer folds; the finest grain is softer;
+some shadow edges at the stern cabin differ slightly.
+
 ## Work in progress on `model-opus` (23 December 2026)
 
 This branch rebuilds the model to match the museum photograph. It is **not finished**. The website still shows the previous model: [vigilantie.glb](vigilantie.glb), both previews and `js/ship-model.js` are unchanged since `6206cbc`, and everything from "Built and verified" down describes that model.
