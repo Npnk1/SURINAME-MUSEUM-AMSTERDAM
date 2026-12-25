@@ -9,6 +9,7 @@
 #   planken.png naadloze planken (nerf langs U): huid, panelen, dek, ceder, latten, noten en kops hout
 #   rond.png    uitgerolde vaten, masten en boegspriet, touw en doek
 #   details.png de koppen van de zakken en het boegbeeld, elk op hun eigen plek uit de foto
+import math
 import os
 import sys
 
@@ -237,6 +238,8 @@ if 'snede' in ALLEEN:
     kloon(S, [(7540, 1150), (7470, 1330), (7400, 1400), (7380, 1300), (7420, 1190)], -210, 380, 14)
     kloon(S, [(6040, 2400), (6225, 2400), (6225, 2480), (6212, 2520), (6190, 2536), (6150, 2520), (6090, 2475),
               (6045, 2440)], 215, -26, 10)
+    # hier is het lichte latje mee gekopieerd: dek dat af met het hout erboven
+    kloon(S, [(6106, 2500), (6158, 2482), (6192, 2468), (6238, 2448), (6243, 2466), (6192, 2490), (6158, 2503), (6110, 2519)], -5, -19, 4)
     kloon(S, [(1440, 2200), (1580, 2200), (1590, 2270), (1575, 2290), (1540, 2300), (1490, 2302), (1455, 2282),
               (1440, 2250)], 130, 45, 8)
     kloon(S, [(1380, 2205), (1425, 2205), (1425, 2234), (1380, 2234)], 60, 24, 5)
@@ -268,10 +271,13 @@ if 'snede' in ALLEEN:
         geldig[y0:y1, x0:x1] |= krimp(vul(p, x0, y0, x1 - x0, y1 - y0), max(1, round(rand * SU)))
 
 
-    for y0_, y1_, soort_, poly_ in F.PLATEN.values():
+    for naam_, (y0_, y1_, soort_, poly_) in F.PLATEN.items():
+        if naam_ == 'latje':                  # krijgt eigen hout
+            continue
         dun = min(np.ptp(np.array(poly_)[:, 0]), np.ptp(np.array(poly_)[:, 1]))
-        veelhoek(poly_, 5 if dun > 60 else 1)
-    veelhoek(F.LAT_BOVEN + F.LAT_ONDER[::-1], 2)
+        # langs het lichte latje iets ruimer, anders loopt daar een rij lichte stipjes
+        veelhoek(poly_, 9 if naam_ in ('voet', 'binnensteven', 'buitensteven') else 5 if dun > 60 else 1)
+    veelhoek(F.LAT_BOVEN + F.LAT_ONDER[::-1], 7)
     for u0_, u1_ in F.BLOKJES:
         veelhoek(rechthoek(u0_, F.tussen(F.BLOK_BOVEN, u0_), u1_, F.tussen(F.BLOK_ONDER, u0_)), 4)
     for stukken in list(F.DEKRANDEN.values()) + [[F.BRITS_ACHTER, F.BRITS_BOEG]]:
@@ -379,7 +385,7 @@ kielen = [strook(rechthoek(u, 2527, u + 620, 2594), 620, 64, 110) for u in (1960
 zaat = [strook(rechthoek(1290, 2368, 1800, 2440), 510, 64, 110), strook(rechthoek(1110, 2440, 1870, 2512), 760, 64, 110)]
 for i in range(8):
     keus = [kielen[int(j)] for j in rng.choice(6, 3, replace=False)] + ([zaat[i % 2]] if i % 3 == 0 else [])
-    rij(1024 + i * 64, 64, keus, np.array(DEK) * rng.uniform(.90, 1.07), .1, .42, eigen=.10, draad=.055)
+    rij(1024 + i * 64, 64, keus, np.array(DEK) * rng.uniform(.90, 1.07), .1, .15, eigen=.10, draad=.055)
 
 # ceder voor kiel, steven en buitenhuid
 for i, keus in enumerate(([kielen[0], zaat[0], kielen[3]], [zaat[1], kielen[4]], [kielen[5], kielen[1], zaat[0]],
@@ -407,7 +413,7 @@ bewaar(srgb(T), 'planken.png')
 
 # ------------------------------------------------------------------ 3. ronde delen
 if 'rond' in ALLEEN:
-    RND = np.zeros((1152, 2048, 3), np.float32)
+    RND = np.zeros((F.ROND_H, 2048, 3), np.float32)
 
 
     def rol(u0, v0, u1, v1, straal, kop, w, h, boog=45., macht=2.0):
@@ -448,22 +454,120 @@ if 'rond' in ALLEEN:
         return uit.astype(np.float32)
 
 
-    VAT_TEGEL = ['A1', 'A2', 'A3', 'A4', 'L1', 'L2', 'L3', 'L4', 'B2', 'C1', 'C2', 'C3', 'C4', 'D1', 'D2', 'D3', 'D4', 'D5',
-                 'F1', 'F3', 'G1', 'G2', 'G3', 'G4', 'H1', 'H2', 'H3', 'S3', 'S5', 'B1', 'F2', 'E1']
-    # vaten met een schaduw of zak ervoor lenen de nerf van een vrij vat, gespiegeld en iets anders van kleur
-    LEEN = {'L4': ('L1', (.96, .92, .90)), 'C1': ('D1', (1, .98, .95)), 'C2': ('L1', (1.05, 1.06, 1.05)),
-            'C3': ('D3', (.98, .98, .95)), 'C4': ('A1', (1.04, 1.05, 1.02)), 'D2': ('D1', (.90, .76, .74)),
-            'D5': ('G4', (.88, .74, .72)), 'F1': ('B2', (.92, .82, .78)), 'F3': ('G2', (1.05, 1.04, 1.0)),
-            'G1': ('A4', (.98, .96, .92)), 'H1': ('G4', (.98, .94, .90)), 'B1': ('L2', (1.02, 1.0, .96)),
-            'F2': ('G3', (.90, .80, .76)), 'E1': ('H3', (.90, .78, .74))}
-    for i, n in enumerate(VAT_TEGEL):
-        bron, tint = LEEN.get(n, (n, (1, 1, 1)))
-        u0_, v0_, u1_, v1_, rb, rk = F.VATEN[bron][:6]
-        tegel = matteer(rol(u0_ + 3, v0_, u1_ - 3, v1_, rb * .97, rk * .97, 256, 128), 46, 13, alb((.60, .335, .145)), 1.25)
+    # ---- vaten: elk vat houdt zijn eigen tekening
+    VB, VH = 256, 192
+    # stukken met een zak, een stijl of een harde schaduw ervoor (beeldpunten in de tegel), en het vat dat daar invult
+    WEG = {'A2': [[(90, 0), (154, 0), (154, 16), (90, 16)]], 'A3': [[(212, 0), (256, 0), (256, 20), (216, 16)]],
+           'A4': [[(214, 0), (256, 0), (256, 24), (222, 18)]], 'L4': [[(98, 0), (256, 0), (256, 50), (232, 72), (150, 66), (102, 36)]],
+           'C1': [[(0, 0), (256, 0), (256, 92), (238, 54), (128, 56), (112, 90), (40, 86), (30, 56), (0, 60)], [(0, 60), (14, 60), (26, 192), (0, 192)]],
+           'C2': [[(0, 0), (112, 0), (106, 96), (112, 192), (0, 192)]],
+           'C3': [[(0, 0), (168, 0), (152, 34), (116, 84), (64, 104), (0, 118)]], 'C4': [[(86, 0), (256, 0), (256, 192), (126, 192), (124, 60)]],
+           'D2': [[(132, 0), (256, 0), (256, 108), (160, 106), (158, 80), (128, 70)]], 'D5': [[(92, 0), (256, 0), (256, 112), (170, 112), (98, 40)]],
+           'F1': [[(0, 0), (146, 0), (142, 90), (96, 116), (46, 156), (0, 170)]],
+           'F2': [[(104, 0), (256, 0), (256, 160), (204, 150), (146, 100), (112, 36)]], 'F3': [[(0, 0), (76, 0), (54, 60), (48, 114), (0, 140)], [(242, 0), (256, 0), (256, 120), (242, 120)]],
+           'G1': [[(0, 0), (108, 0), (52, 54), (38, 110), (48, 192), (0, 192)]], 'G4': [[(0, 0), (176, 0), (170, 26), (100, 34), (0, 30)]],
+           'H1': [[(0, 0), (256, 0), (256, 44), (212, 20), (104, 34), (94, 96), (40, 118), (34, 192), (0, 192)], [(186, 0), (256, 72), (256, 0)], [(256, 84), (256, 192), (224, 192), (238, 110)]],
+           'H2': [[(0, 0), (76, 0), (46, 60), (34, 130), (60, 192), (0, 192)], [(170, 192), (256, 100), (256, 192)]],
+           'H3': [[(0, 0), (92, 0), (84, 24), (0, 34)], [(126, 0), (256, 0), (256, 36), (190, 30)], [(0, 158), (256, 158), (256, 192), (0, 192)]],
+           'S5': [[(222, 0), (256, 0), (256, 90)]],
+           'S4': [[(0, 0), (256, 0), (256, 192), (224, 192), (192, 92), (134, 96), (130, 64), (0, 64)]]}
+    HULP = {'A3': 'A4', 'L4': 'L1', 'C1': 'D1', 'C2': 'D4', 'C3': 'D3', 'C4': 'A4', 'D2': 'D1', 'D5': 'D1', 'F1': 'G2', 'F2': 'G3',
+            'F3': 'G2', 'G1': 'G2', 'G4': 'G3', 'H1': 'G3', 'H2': 'G2', 'H3': 'G2', 'S4': 'S5'}
+    # helemaal bedekt: gespiegelde tekening van een vrij vat, iets anders van kleur
+    LEEN = {'B1': ('L2', (1.02, 1.0, .96)), 'E1': ('G3', (.90, .78, .74)), 'E2': ('G4', (.90, .84, .80)), 'F4': ('F3', (.90, .84, .80)),
+            'G5': ('G2', (.92, .88, .84)), 'S0': ('S3', (1, 1, 1)), 'S1': ('S5', (1, 1, 1)), 'S2': ('S5', (.9, .8, .8))}
+    # de hoepels van de rijen rechts staan in de foto iets scheef; in de tegel moeten ze recht staan
+    SCHEEF = {'F1': 9, 'F2': 14, 'F3': 15, 'G1': 16, 'G2': 18, 'G3': 19, 'G4': 18, 'H1': 8, 'H2': 14, 'H3': 26}
+    LAMP = np.array((1., .93, .80), np.float32)                     # kleur van de lamp in de lakglans
+
+
+    def rol_vat(naam):
+        """Rolt een vat uit met zijn echte plek in het model: U langs de as, V van -56 graden (boven) tot 56 (onder)."""
+        p0, p1, R, Rk = F.vat_maat(naam)
+        v, w, as_ = (np.array(c) for c in F.vat_assen(p0, p1))
+        p0, p1 = np.array(p0), np.array(p1)
+        s, t = np.meshgrid((np.arange(VB) + .5) / VB, (np.arange(VH) + .5) / VH)
+        s = np.clip(.012 + .976 * s - SCHEEF.get(naam, 0) / VB * (t - .5), .004, .996)
+        r = Rk + (R - Rk) * (1 - np.abs(2 * s - 1) ** 2)
+        a = np.radians((2 * t - 1) * F.VAT_BOOG)
+        q = p0 + (p1 - p0) * s[..., None] + (v * np.cos(a)[..., None] + w * np.sin(a)[..., None]) * r[..., None]
+        cx, cz = F.oog((p0[0] + p1[0]) / 2)
+        k = F.AFSTAND / (F.AFSTAND + q[..., 1])
+        return monster(P, F.U(cx + (q[..., 0] - cx) * k), F.V(cz + (q[..., 2] - cz) * k)).astype(np.float32)
+
+
+    def zacht_(m, r, rx=None):
+        return vervaag(vervaag(m.astype(np.float64), r, 0), rx or r, 1)
+
+
+    def schoon_vat(naam):
+        """Haalt de lakglans, de vormschaduw en alles wat ervoor hangt van een uitgerold vat af."""
+        a = rol_vat(naam)
+        ok = np.ones((VH, VB), bool)
+        for poly in WEG.get(naam, ()):
+            ok &= ~vul(poly, 0, 0, VB, VH)
+        # glans is wit licht bovenop het hout: het blauw boven de vaste verhouding in het hout is glans
+        rat = a[..., 2] / np.maximum(a[..., 0], 1e-4)
+        L = helder(a)
+        m = ok & (L < np.quantile(L[ok], .8))
+        kb = np.quantile(rat[m], .3)
+        s = np.clip((a[..., 2] - kb * a[..., 0]) / (LAMP[2] - kb * LAMP[0]) - .004, 0, .92 * a[..., 0])
+        d = np.maximum(a - s[..., None] * LAMP, .02 * a)
+        wit = (a.min(-1) > 1.0) | ((d[..., 0] < .40 * np.median(d[..., 0][ok])) & (s > .3 * a[..., 0]))
+        ok &= zacht_(wit, 2, 3) < .22
+        # het licht verloopt om het vat heen en een beetje langs het vat
+        Ld = np.log(np.maximum(helder(d), 1e-4))
+
+        def verloop(q, ax, r):
+            w_ = [np.median(q.take(i, ax)[ok.take(i, ax)]) if ok.take(i, ax).sum() > 16 else np.nan for i in range(q.shape[ax])]
+            j, g = np.arange(len(w_)), ~np.isnan(w_)
+            return vervaag(np.interp(j, j[g], np.array(w_)[g])[:, None], r, 0)[:, 0]
+        rij_ = verloop(Ld, 0, 8)
+        # rijen die helemaal in de schaduw van een balk vallen tellen niet mee
+        ok &= (rij_ > np.quantile(rij_, .85) - 2.0)[:, None]
+        Ld = Ld - rij_[:, None]
+        kol_ = verloop(Ld, 1, 24)
+        Ld = np.clip(Ld - .8 * kol_[None], -2.2, .55)
+        # kleur als functie van de helderheid, met een deel van het eigen kleurverschil
+        m = ok & (s < .10 * a[..., 0])
+        m = m if m.sum() > 2000 else ok
+        uit = np.empty_like(d)
+        for c in range(3):
+            y = np.log(np.maximum(d[..., c], 1e-4)) - rij_[:, None] - .8 * kol_[None]
+            A = np.stack([Ld[m], np.ones(m.sum())], 1)
+            (k_, b_) = np.linalg.lstsq(A, y[m], rcond=None)[0]
+            glad_ = np.clip(k_, .7, 1.5) * Ld + b_
+            uit[..., c] = np.exp(glad_ + .35 * np.clip(y - glad_, -.35, .35) * (s < .15 * a[..., 0]))
+        return uit.astype(np.float32), ok
+
+
+    def vul_vat(naam, klaar):
+        """Vult gaten met het eigen spiegelbeeld en anders met een ander vat, met zachte randen."""
+        d, ok = klaar[naam]
+        eigen = ((d[::-1], ok[::-1]),)
+        ander = ((klaar[HULP[naam]][0][::-1, ::-1], np.ones_like(ok)),) if naam in HULP else ((d, np.ones_like(ok)),)
+        for bron, okb in (ander if ok.mean() < .86 and naam in HULP else eigen + ander):
+            if ok.all():
+                break
+            f = np.median(d[ok], 0) / np.median(bron[okb], 0)
+            w_ = np.clip(zacht_(krimp(ok, 3), 2) * 1.0, 0, 1)[..., None] * ok[..., None]
+            nieuw_ = okb & ~ok
+            meng_ = d * w_ + bron * f * (1 - w_)
+            d = np.where((nieuw_ | (ok & (zacht_(nieuw_, 3) > .02)))[..., None], meng_, d).astype(np.float32)
+            ok = ok | okb
+        return d
+
+
+    klaar = {n: schoon_vat(n) for n in F.VATEN if n not in LEEN}
+    for n in sorted(klaar, key=lambda n: n in HULP):
+        klaar[n] = (vul_vat(n, klaar), np.ones((VH, VB), bool))
+    for i, n in enumerate(F.VAT_TEGEL):
         if n in LEEN:
-            tegel = tegel[::-1, ::-1] * np.array(tint, np.float32)
-        x, y = (i % 8) * 256, (i // 8) * 128
-        RND[y:y + 128, x:x + 256] = tegel
+            tegel = klaar[LEEN[n][0]][0][::-1, ::-1] * np.array(LEEN[n][1], np.float32)
+        else:
+            tegel = klaar[n][0]
+        x, y = (i % 8) * VB, (i // 8) * VH
+        RND[y:y + VH, x:x + VB] = verf(tegel, alb((.60, .335, .145)), .55)
     # grote mast, fokkemast en boegspriet, tussen de kragen door opgevuld
     for i, (u0_, v0_, u1_, v1_, ra, gaten) in enumerate((
             (3436, 2440, 3438, 440, 68, ((1550, 1690), (1925, 2075))),
@@ -484,22 +588,43 @@ if 'rond' in ALLEEN:
             w = np.clip((np.arange(2048) - 840) / 120, 0, 1)[None, :, None]
             spiegel = np.concatenate([a[:, :900], a[:, 899::-1], a[:, :900]], 1)[:, :2048]
             a = a * (1 - w) + spiegel * w
-        RND[512 + 128 * i:640 + 128 * i] = matteer(a, 60, 40, alb(((.68, .37, .19), (.73, .42, .22), (.62, .32, .165))[i]))
+        RND[960 + 128 * i:1088 + 128 * i] = matteer(a, 60, 40, alb(((.68, .37, .19), (.73, .42, .22), (.62, .32, .165))[i]))
     # touwkraag (schuine strengen), gevlochten uit het lichte hout van de foto
     yy, xx = np.meshgrid(np.arange(64), np.arange(2048), indexing='ij')
     streng = .5 + .5 * np.sin(2 * np.pi * (xx / 34.13 + yy / 40.))
     hout = verf(np.repeat(T[1792:1856], 1, 0), alb((.86, .64, .38)), .2)
-    RND[896:960] = hout * (1.06 - .62 * (1 - streng) ** 5)[..., None]
+    RND[1344:1408] = hout * (1.04 - .40 * (1 - streng) ** 6)[..., None]
     # doek: rustige stukken van de zakken
     doek = [strook(rechthoek(2885, 2122, 2945, 2182), 260, 128, 22, .95), strook(rechthoek(1070, 1950, 1205, 1984), 380, 128, 26, .95),
             strook(rechthoek(3535, 2098, 3640, 2130), 320, 128, 24, .95)]
     doek = [verf(d, alb((.90, .875, .82)), 0) for d in doek]
     doek = naadloos(doek, over=100)
     gem = doek.mean(axis=(0, 1))
-    RND[960:1088] = verf(gem + (doek - gem) * .4, alb((.90, .875, .82)), 0)
+    RND[1408:1536] = verf(gem + (doek - gem) * .4, alb((.90, .875, .82)), 0)
     # koppen van vaten: donker hout, dwars op de as
     kop_ = strook(rechthoek(1330, 2078, 1352, 2150), 200, 64, 40, .9)
-    RND[1088:1152] = verf(naadloos([np.concatenate([kop_[24:56], kop_[55:23:-1]], 0)], over=60), alb((.36, .19, .115)), .1)
+    RND[1536:1600] = verf(naadloos([np.concatenate([kop_[24:56], kop_[55:23:-1]], 0)], over=60), alb((.36, .19, .115)), .1)
+    # mastkragen: uitgerold van de foto, van de buitenrand onderaan tot tegen de mast bovenop
+    F.KANT = 'rechts'
+    for i_ in range(len(F.KRAGEN)):
+        xc, prof, r_, ac = F.kraag(i_)
+        ln = np.concatenate([[0], np.cumsum([math.hypot(a[0] - b[0], a[1] - b[1]) for a, b in zip(prof, prof[1:])])])
+        s, t = np.meshgrid((np.arange(256) + .5) / 128 - 1, (np.arange(64) + .5) / 64)
+        a = ac + np.radians(F.KRAAG_BOOG) * s
+        q = ln[1] + (ln[-1] - ln[1]) * (1 - t)
+        ro, z_ = np.interp(q, ln, [p[0] for p in prof]), np.interp(q, ln, [p[1] for p in prof])
+        k = F.AFSTAND / (F.AFSTAND - ro * np.cos(a))
+        cx, cz = F.oog(xc)
+        a_ = monster(P, F.U(cx + (xc + ro * np.sin(a) - cx) * k), F.V(cz + (z_ - cz) * k)).astype(np.float32)
+        # licht en schaduw eraf, de nerf blijft
+        L = np.log(np.maximum(helder(a_), 1e-3))
+        Ls = vervaag(vervaag(np.pad(L, ((32, 32), (64, 64)), 'edge'), 26, 1), 9, 0)[32:-32, 64:-64]
+        n_ = np.clip(L - Ls, -1.1, .45) + .22 * np.clip(Ls - np.median(Ls), -.8, .8)
+        kl_ = np.median(a_.reshape(-1, 3) / np.maximum(helder(a_).reshape(-1, 1), 1e-3), axis=0)
+        eigen_ = vervaag(vervaag(a_ / np.maximum(helder(a_), 1e-3)[..., None], 10, 1), 4, 0)
+        a_ = np.exp(n_)[..., None] * (.6 * kl_ + .4 * eigen_)
+        RND[1600:1664, i_ * 256:i_ * 256 + 256] = verf(a_, alb((.66, .44, .25)), .45)
+    F.KANT = None
     bewaar(srgb(RND), 'rond.png')
 
 
@@ -542,7 +667,7 @@ if 'details' in ALLEEN:
             v_ = np.clip(L / zacht, .12, 2.) ** .9
             goud, bruin = lin(alb((.84, .69, .39))), lin(alb((.80, .56, .22)))
             k = np.clip((v_ - .4) / .9, 0, 1)[..., None]
-            t = (bruin * (1 - k) + goud * k) * v_[..., None]
+            t = (bruin * (1 - k) + goud * k) * v_[..., None] * .5            # half zo licht opgeslagen, anders lopen de glimmende lokken vol
         else:
             # verf van het boegbeeld: plooien blijven staan, de glans van de lamp voor een deel
             zacht = np.maximum(vervaag(L, 60), .004)

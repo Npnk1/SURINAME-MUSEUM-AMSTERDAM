@@ -15,7 +15,7 @@ KLAAR = bpy.app.driver_namespace.setdefault('vig_figuren', {})      # kant-en-kl
 D2R = math.pi / 180
 
 # De museumfiguren zijn slanker dan het standaardlichaam: (schouders en romp, dikte van armen, dikte van benen, romp van opzij).
-SLANK = {'man': (.96, .98, .94, .96), 'vrouw': (.90, .95, .92, .79), 'kind': (.96, .96, .96, .97), 'bemanning': (.95, .95, .88, .93),
+SLANK = {'man': (.96, .98, .94, .96), 'vrouw': (.90, .95, .92, .79), 'kind': (.96, .96, .96, .97), 'bemanning': (.89, .88, .88, .92),
          'zitter': (.99, 1.04, 1.0, 1.04), 'ligger': (1.03, 1.04, 1.02, 1.20)}
 
 AFRIKA, EUROPA = dict(african=1., asian=0., caucasian=0.), dict(african=0., asian=0., caucasian=1.)
@@ -25,7 +25,7 @@ SOORT = {
     'zitter': dict(gender=1., age=.52, muscle=.66, weight=.46, proportions=.62, race=AFRIKA),
     'ligger': dict(gender=1., age=.5, muscle=.92, weight=.44, proportions=.62, race=AFRIKA),
     'kind': dict(gender=1., age=.17, muscle=.50, weight=.40, proportions=.5, race=AFRIKA),
-    'bemanning': dict(gender=1., age=.52, muscle=.58, weight=.46, proportions=.60, race=EUROPA),
+    'bemanning': dict(gender=1., age=.60, muscle=.50, weight=.36, proportions=.62, race=EUROPA),
 }
 
 
@@ -149,7 +149,9 @@ def lichaam(soort):
     co, kop, staart = s(co), s(kop), s(staart)
     # romp en ledematen slanker, hoofd blijft gelijk
     fr, fa, fb, fd = SLANK[soort]
-    smal = lambda p: p * np.stack([1 - (1 - fr) * smooth(.875, .825, p[:, 2]), 1 - (1 - fd) * smooth(.875, .825, p[:, 2]) * smooth(.02, .16, p[:, 2]), np.ones(len(p))], 1)
+    # de bemanning heeft een lang, smal gezicht
+    hs = .90 if soort == 'bemanning' else 1.
+    smal = lambda p: p * np.stack([1 - (1 - hs) * smooth(.862, .885, p[:, 2]), np.ones(len(p)), np.ones(len(p))], 1) * np.stack([1 - (1 - fr) * smooth(.875, .825, p[:, 2]), 1 - (1 - fd) * smooth(.875, .825, p[:, 2]) * smooth(.02, .16, p[:, 2]), np.ones(len(p))], 1)
     ruw = dict(i={b: k for k, b in enumerate(bn)}, kop=kop)
     lg_ = ligging(ruw, co, W)
     for naam, fk in (('arm', fa), ('been', fb)):
@@ -461,8 +463,8 @@ KROES, KROES_LICHT = alb(13, 10, 9), alb(30, 25, 22)
 BLANK, BLANK_DIEP, BLANK_ROOD = alb(249, 230, 218), alb(196, 150, 130), alb(212, 142, 130)
 HAAR, HAAR_LICHT, ZWART, ZWART_LICHT = alb(58, 32, 28), alb(112, 74, 66), alb(30, 23, 23), alb(74, 62, 60)
 HEMD, HEMD_DIEP = alb(240, 230, 213), alb(122, 98, 76)
-BROEK, BROEK_DIEP, BROEK_LICHT = alb(50, 58, 49), alb(15, 18, 14), alb(134, 144, 128)
-LAARS, LAARS_LICHT = alb(27, 21, 18), alb(60, 50, 44)
+BROEK, BROEK_DIEP, BROEK_LICHT = alb(45, 53, 44), alb(14, 16, 12), alb(124, 132, 114)
+LAARS, LAARS_LICHT = alb(16, 12, 10), alb(40, 34, 29)
 
 
 def mengk(a, b, t):
@@ -703,12 +705,21 @@ def gezicht(L, donker):
         d = v - e
         voor = d[:, 1] < .012
         kas = np.exp(-((d[:, 0] / .0115) ** 2 + ((d[:, 2] - .001) / .0062) ** 2)) * voor
-        basis = mengk(basis, HUID_DIEP * .8 if donker else alb(150, 100, 84), np.clip(kas * (.55 if donker else .75), 0, 1))
+        basis = mengk(basis, HUID_DIEP * .8 if donker else alb(128, 84, 70), np.clip(kas * (.55 if donker else .85), 0, 1))
         x = d[:, 0] * np.sign(e[0])
         boog = .0112 + .0016 * np.cos(np.clip((x - .002) / .014, -1.4, 1.4) * 1.3) - .0010
         wb = np.exp(-((d[:, 2] - boog) / (.0020 if donker else .0027)) ** 2) * smooth(-.0135, -.009, x) * smooth(.0175, .012, x) * voor
         basis = mengk(basis, KROES * .8 if donker else HAAR * .9, np.clip(wb * (.75 if donker else 1.15), 0, 1))
     if not donker:
+        # ingevallen wangen: een donkere lijn van het oor naar de mondhoek, en schaduw onder de kaak
+        for e in og:
+            sx = np.sign(e[0])
+            a_, b_ = e + np.array([sx * .024, .040, -.018]), e + np.array([-sx * .004, -.004, -.037])
+            t_ = np.clip(((v - a_) @ (b_ - a_)) / ((b_ - a_) @ (b_ - a_)), 0, 1)
+            q_ = np.linalg.norm(v - a_ - t_[:, None] * (b_ - a_), axis=1)
+            basis = mengk(basis, BLANK_DIEP * .80, .72 * np.exp(-(q_ / .0062) ** 2) * (v[:, 0] * sx > 0) * (1 - .35 * t_))
+        onder_ = np.clip(-L['n'][:, 2], 0, 1) * smooth(.905, .885, v[:, 2]) * smooth(.84, .86, v[:, 2])
+        basis = mengk(basis, BLANK_DIEP * .85, .6 * onder_)
         # blos op wangen en neus, stoppels langs de kaak
         for e in og:
             d = v - (e + np.array([np.sign(e[0]) * .006, -.004, -.021]))
@@ -782,8 +793,8 @@ def kies_deel(L, par, W):
     return arm, t_arm, h_arm, been, t_been, h_been
 
 
-def kleed_bemanning(L, zaad, S, zet, detail=1., verf=1., vest=None):
-    """Hemd met opgestroopte mouwen, kuitbroek en laarzen, over het gladde pak heen."""
+def kleed_bemanning(L, zaad, S, zet, detail=1., verf=1., vest=None, p_zoom=.545):
+    """Hemd met opgestroopte mouwen, kuitbroek en laarzen, over het gladde pak heen. p_zoom: hoogte van de zoom van het hemd."""
     v, n, W, f = L['pv'], L['pn'], L['pw'], L['pf']
     arm, ta, ha, been, tb, hb = kies_deel(L, L['ppar'], W)
     z, y = v[:, 2], v[:, 1]
@@ -793,33 +804,52 @@ def kleed_bemanning(L, zaad, S, zet, detail=1., verf=1., vest=None):
     opm = arm > .45
     # hemd
     hals = z - .42 * y
-    m_hemd = np.where(opm, ta < 1.36, (z > .532) & (hals < .872))
+    op_ = p_zoom - .5385                                                  # hoeveel de zoom van het hemd hoger zit
+    m_hemd = np.where(opm, ta < 1.36, (z > .532 + op_) & (hals < .872))
     plooi = .60 * rib(r1) + .40 * rib(r2) - .5
-    los = smooth(.72, .57, z) * (1 - smooth(.30, .50, arm))
-    uit = .0062 + .0018 * los + plooi * (.0125 + .004 * los)
+    los = smooth(.72, .57 + op_, z) * (1 - smooth(.30, .50, arm))
+    uit = .0040 + .0018 * los + plooi * (.0088 + .004 * los)
     mouw = smooth(.05, .45, ta) * smooth(.35, .55, arm)
     ring_ = np.sin(ta * 34 + 1.4 * np.sin(ha + zaad) + 3 * r1)
-    uit = uit * (1 - mouw) + mouw * (.0088 + .0036 * ring_ * smooth(.30, .75, ta) + .010 * plooi)
+    uit = uit * (1 - mouw) + mouw * (.0044 + .0032 * smooth(.35, .9, ta) + .0022 * ring_ * smooth(.45, .85, ta) + .0080 * plooi)
     rol = smooth(1.225, 1.250, ta) * smooth(.35, .55, arm)
-    uit = np.where(rol > 0, uit * (1 - rol) + rol * (.0128 + .0024 * np.sin(ta * 130 + ha)), uit)
-    diep = np.clip(.40 - 2.3 * plooi - .45 * ring_ * mouw * smooth(.30, .75, ta), 0, 1)
-    kl = mengk(HEMD, HEMD_DIEP, diep ** 1.25 * .92)
+    uit = np.where(rol > 0, uit * (1 - rol) + rol * (.0105 + .0022 * np.sin(ta * 130 + ha)), uit)
+    diep = np.clip(.30 - 2.1 * plooi - .40 * ring_ * mouw * smooth(.45, .85, ta), 0, 1)
+    oksel = np.exp(-((ta - .16) / .16) ** 2) * smooth(.12, .4, arm) * smooth(.80, .74, z) * .55
+    kl = mengk(HEMD, HEMD_DIEP, np.clip(diep ** 1.4 * .74 + oksel, 0, .9))
     if vest:                                                              # donker vest over het hemd, de mouwen blijven licht
         kl = mengk(kl, kl * np.array(vest), 1 - smooth(.25, .45, arm))
-    zoom = smooth(.552, .536, z) * (1 - smooth(.3, .5, arm))
-    uit = uit + zoom * (.002 + .003 * np.sin(26 * np.arctan2(v[:, 0], -y) + zaad))
-    zet(laag(v, n, W, f, m_hemd[f].all(1), uit, kl * verf, .013), 1, .48)
+    hoek_ = np.arctan2(v[:, 0], -y)
+    zoom = smooth(.552 + op_, .536 + op_, z) * (1 - smooth(.3, .5, arm))
+    uit = uit + zoom * (.002 + .003 * np.sin(26 * hoek_ + zaad))
+    uit = np.where((z < .60 + op_) & (arm < .3), np.maximum(uit, .0048), uit)
+
+    def rechte_zoom(m, bij, naar):
+        """Zet de punten op de rand van een kledingstuk op één lijn, anders volgt de zoom de zigzag van het net."""
+        fm = m[f].all(1)
+        rand_ = np.zeros(len(v), bool)
+        rand_[np.unique(f[fm])] = True
+        buiten = np.zeros(len(v), bool)
+        buiten[np.unique(f[~fm])] = True
+        w_ = v.copy()
+        r_ = rand_ & buiten & bij
+        w_[r_, 2] = naar[r_]
+        return w_
+    v_ = rechte_zoom(m_hemd, (z < .60 + op_) & (arm < .3), p_zoom + .0022 * np.sin(5 * hoek_ + zaad) + .0014 * np.sin(11 * hoek_ + 2 * zaad))
+    zet(laag(v_, n, W, f, m_hemd[f].all(1), uit, kl * verf, .013), 1, .48)
     # broek
-    m_broek = ((z < .585) & (been < .5) & ~opm & (z > .40)) | ((been >= .5) & (tb < 1.19) & (z < .585))
+    m_broek = ((z < .585 + op_) & (been < .5) & ~opm & (z > .40)) | ((been >= .5) & (tb < 1.19) & (z < .585 + op_))
     bol_ = np.exp(-((tb - .95) / .27) ** 2)
     pl = .5 * rib(r1) + .5 * rib(r2) - .5
     uit = .0040 + .0050 * smooth(.15, .6, tb) + .0095 * bol_ + pl * (.0080 + .0095 * smooth(.2, .8, tb))
     rimpel = smooth(1.05, 1.17, tb)
     uit = uit * (1 - .62 * rimpel) + rimpel * .0032 * np.sin(13 * hb + zaad)
     diep = np.clip(.45 - 1.4 * pl, 0, 1)
-    kl = mengk(mengk(BROEK, BROEK_DIEP, diep * .85), BROEK_LICHT, np.clip(pl * 2.2 - .15, 0, 1) * .80 + .16 * bol_ * np.clip(pl * 2 + .2, 0, 1))
-    kl = mengk(kl, alb(176, 172, 152), smooth(1.150, 1.166, tb) * .85)
-    zet(laag(v, n, W, f, m_broek[f].all(1), uit, kl * verf, .012), 1, .48)
+    kl = mengk(mengk(BROEK, BROEK_DIEP, diep * .85), BROEK_LICHT, np.clip(pl * 2.2 - .35, 0, 1) * .42)
+    kl = mengk(kl, alb(176, 172, 152), smooth(1.150, 1.166, tb) * .30)
+    uit = uit - np.where((been < .5) | (tb < .3), smooth(.515 + op_, .545 + op_, z) * np.maximum(uit - .0004, 0), 0)     # onder het hemd ligt hij strak
+    v_ = rechte_zoom(m_broek, (been >= .5) & (tb > 1.05), z + (tb - 1.168) * .25)
+    zet(laag(v_, n, W, f, m_broek[f].all(1), uit, kl * verf, .012), 4, .48)
     # laarzen
     m_laars = (been > .5) & (tb > 1.10)
     schacht = smooth(1.75, 1.25, tb)
@@ -830,7 +860,7 @@ def kleed_bemanning(L, zaad, S, zet, detail=1., verf=1., vest=None):
     zool = p[:, 2] < .004
     kl = np.where(zool[:, None], LAARS * .7, kl)
     q, w, g, k = laag(p, n, W, f, m_laars[f].all(1), 0., kl, .010)
-    zet((q, w, g, k), 0, .48)
+    zet((q, w, g, k), 4, .48)
 
 
 def figuur(p):
@@ -847,6 +877,8 @@ def figuur(p):
 
 
 def kant(p):
+    if p.get('beide'):          # vlak bij de naad: vanuit beide oogpunten te zien, net als op de foto
+        return 'beide'
     return 'links' if (p['bekken'] if 'bekken' in p else p['anker'][1]) < F.NAAD else 'rechts'
 
 
@@ -910,6 +942,7 @@ def _figuur(p, sleutel):
         zet(laag(v, n, W, f, haar_kies, haar_uit, haar_kl, .008), 3 if donker else 0, .5, (420 if ligt else 560) if donker else 0)
     if donker:
         wit = p.get('doek', 'roze') == 'wit'
+        doek_wit = np.array((1., 1.03, 1.35)) if wit else np.ones(3)             # katoen, niet crème
         lijfp = buig_punten(L, v[:13380], W[:13380], R, pos, s)
         i = L['i']
         nietarm = arm[:13380] < .35
@@ -920,7 +953,7 @@ def _figuur(p, sleutel):
             as_ = stand(p.get('yaw', (0, 0, 0))[0], .25 * p.get('bekken_helling', (0, 0))[0])
             top = .052 + p.get('doek_hoog', 0.)
             pt, ff, uv, diep = wikkel(lijfp[kies], as_, pos[i['pelvis']], s, top, -.071, 4 if grof else 7, 18 if grof else 40, .0045, zaad, .0065, .0065, wijd=.004, bol=.004)
-            S.vast.append((pt, ff, doek_uv(uv, wit, zaad), (1 - .42 * diep)[:, None] * np.ones(3)))
+            S.vast.append((pt, ff, doek_uv(uv, wit, zaad), (1 - .42 * diep)[:, None] * doek_wit))
         else:
             maten = {'vrouw': (.600, .466), 'man': (.606, .482), 'kind': (.585, .435)}[p['wat']]
             if ligt:                                                      # een smalle doek, de benen blijven vrij
@@ -930,14 +963,14 @@ def _figuur(p, sleutel):
             pt, ff, uv, diep = wikkel(lijfp[heup], R['pelvis'], pos[i['pelvis']], s, maten[0] - z_b, maten[1] - z_b, 4 if grof else 7, 18 if grof else 40,
                                       .0035 if ligt else .0080, zaad, .0045 if ligt else .0030 if vr else .0070, .0060 if ligt else .0030 if vr else .011,
                                       wijd=0. if ligt else .001 if vr else .003, dik=.005 if ligt else .010)
-            S.vast.append((pt, ff, doek_uv(uv, wit, zaad), (1 - .42 * diep)[:, None] * np.array(p.get('doek_kl', (1., 1., 1.)))))
+            S.vast.append((pt, ff, doek_uv(uv, wit, zaad), (1 - .42 * diep)[:, None] * doek_wit * np.array(p.get('doek_kl', (1., 1., 1.)))))
         if p['wat'] == 'vrouw':
             z_c = L['kop'][i['spine_03']][2]
             borst = nietarm & (z[:13380] < .84) & (z[:13380] > .62) & (arm[:13380] < .12)
             pt, ff, uv, diep = wikkel(lijfp[borst], R['spine_03'], pos[i['spine_03']], s, (.752 if ligt else .788) - z_c, (.672 if ligt else .676) - z_c, 4 if grof else 7, 18 if grof else 40, .0060, zaad + 1, .0022, .0022, vorm=.72, rond=.007)
-            S.vast.append((pt, ff, doek_uv(uv, wit, zaad + 1), (1 - .42 * diep)[:, None] * np.ones(3)))
+            S.vast.append((pt, ff, doek_uv(uv, wit, zaad + 1), (1 - .42 * diep)[:, None] * doek_wit))
     else:
-        kleed_bemanning(L, zaad, S, zet, verf=p.get('verf', 1.) * (np.array((.97, .89, .80)) if onder else 1.), vest=p.get('vest'))
+        kleed_bemanning(L, zaad, S, zet, verf=p.get('verf', 1.) * (np.array((.97, .89, .80)) if onder else 1.), vest=p.get('vest'), p_zoom=p.get('hemd', .545))
     for d in p.get('spullen', ()):
         spul(S, d, pos, L, R, s)
     uit = vereenvoudig(S, p.get('driehoeken', 6000 if donker else 6500), (L, R['head'], pos[L['i']['head']], s), zaad)
@@ -1076,7 +1109,7 @@ def vereenvoudig(S, doel, kop, zaad):
     return dict(v=v2, f=f2, kl=k2, mi=mi, n=n2, uv=uv)
 
 
-VERSIE = 18
+VERSIE = 22
 
 
 # ------------------------------------------------------------------ plaatsen
