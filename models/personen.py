@@ -101,7 +101,7 @@ BEMANNING = [
          been=dict(r=been((2981, 0, .22), (2984, 905), 0), l=been((3032, 0, .30), (3056, 902), 18)),
          arm=dict(r=arm((2968, 780, -1), (2976, 834, -1), hand=(2980, 850, -.03), **VUIST), l=arm((3073, 786, 1), (3082, 830, -1), hand=(3088, 844, -.02), **VUIST))),
     dict(naam='bak_rug', wat='bemanning', dek='bak', kruin=750, bekken=5582, yaw=(150, 150, 148), hoofd=(-2, 0),
-         been=dict(l=been((5559, 1064), (5564, 958), 142), r=been((5585, 1068), (5597, 958), 156)),
+         been=dict(l=been((5559, 1066), (5564, 958), 142), r=been((5585, 1068), (5597, 958), 156)),
          arm=dict(l=arm((5542, 868, -1), (5545, 908, 1), hand=(5550, 924, .02), **VUIST), r=arm((5631, 868, -1), (5631, 912, 1), hand=(5628, 930, .02), **VUIST))),
     dict(naam='bak_midden', wat='bemanning', dek='bak', haar='zwart', kruin=739, bekken=5770, yaw=(-72, -54, -80), borst=(-3, 0), hoofd=(-10, 0),
          been=dict(r=been((5753, 1093), (5748, 986), -108), l=been((5774, 1090), (5783, 986), -96)),

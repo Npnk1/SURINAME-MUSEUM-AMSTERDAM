@@ -865,7 +865,8 @@ def kleed_bemanning(L, zaad, S, zet, detail=1., verf=1., vest=None, p_zoom=.545)
 
 def figuur(p):
     """Maakt één figuur uit een opgave (zie personen.py) en geeft punten, driehoeken, kleur, verfsoort en normalen."""
-    sleutel = hashlib.md5(json.dumps([p, VERSIE, SOORT[p['wat']], SLANK[p['wat']], F.DOEK_PLEK], sort_keys=True, default=str).encode()).hexdigest()
+    vorm = [round(hoog(DEK[p['dek']], x / 2, y), 4) for x in range(-22, 20) for y in (0., 1.5, 3.)] + [round(BOORD(x, z), 3) for x in range(-11, 10) for z in (2., 3.5, 4.7)]
+    sleutel = hashlib.md5(json.dumps([p, vorm, VERSIE, SOORT[p['wat']], SLANK[p['wat']], F.DOEK_PLEK], sort_keys=True, default=str).encode()).hexdigest()
     if sleutel not in KLAAR:
         # de foto is links van de grote mast vanuit een andere plek genomen dan rechts ervan
         F.KANT = kant(p)
