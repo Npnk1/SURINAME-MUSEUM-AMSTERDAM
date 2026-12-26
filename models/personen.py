@@ -252,13 +252,34 @@ TUSSENDEK = [
 # ------------------------------------------------------------------ licht en schaduw op de figuren
 # Op de foto valt het lamplicht met harde randen over de mensen: door de roosters, langs balken en palen en langs de rand van het dek.
 # Die randen zijn te fijn voor het gebakken licht. Per figuur: (veelhoek in beeldpunten, verfsoort, kleur zoals op de foto (0..255)) of
-# (veelhoek, verfsoort, ('x', r, g, b, glans)) om het gebakken licht te vermenigvuldigen. Geldt alleen in het bestand voor de browser.
+# (veelhoek, verfsoort, ('x', r, g, b, glans)) om het gebakken licht te vermenigvuldigen. Veelhoek None: de hele figuur.
+# Geldt alleen in het bestand voor de browser.
 def vak(u0, v0, u1, v1):
     return ((u0, v0), (u1, v0), (u1, v1), (u0, v1))
 
 
 STOF, HUID, BROEK, HAAR = 'Fig_Stof', ('Fig_Huid', 'Fig_Lak'), 'Fig_Broek', 'Fig_Haar'
 LICHT = {
+    # bovendek: doeken en broeken die op de foto lichter of donkerder zijn
+    'vrouw_mast': [(None, STOF, ('x', 2.7, 2.4, 2.7, 1))],
+    'man_mast': [(None, STOF, ('x', 1.6, 1.5, 1.5, 1))],
+    'kind_links': [(None, STOF, ('x', 1.5, 1.5, 1.65, 1))],
+    'kind_rechts': [(None, STOF, ('x', 1.65, 1.5, 1.6, 1))],
+    'zit_luik_links': [(None, STOF, ('x', 2.6, 2.35, 2.6, 1))],
+    'vrouw_midden': [(None, STOF, ('x', 1.35, 1.12, 1.18, 1))],
+    'vrouw_wand': [(None, STOF, ('x', 1.32, 1.17, 1.16, 1))],
+    'man_spil': [(None, STOF, ('x', 1.6, 1.4, 1.4, 1))],
+    'vrouw_spil': [(None, STOF, ('x', 1.65, 1.45, 1.38, 1))],
+    'zit_rug': [(None, STOF, ('x', 2.6, 2.3, 2.35, 1))],
+    'vrouw_schot': [(None, STOF, ('x', 2.3, 1.9, 2.0, 1))],
+    'zit_schot': [(None, STOF, ('x', 4.2, 4.2, 4.3, 1))],
+    'wacht_kuil': [(None, BROEK, ('x', 1.62, 1.44, 1.38, 1))],
+    'wacht_schot': [(None, BROEK, ('x', 1.42, 1.17, 1.02, 1))],
+    'wacht_achter': [(None, BROEK, ('x', 1.46, 1.32, 1.27, 1))],
+    'wacht_breuk': [(None, BROEK, ('x', .52, .46, .46, 1)), (None, STOF, ('x', .78, .78, .8, 1))],
+    'bak_rug': [(None, BROEK, ('x', 1.95, 1.75, 1.75, 1))],
+    'bak_midden': [(None, BROEK, ('x', 1.95, 1.78, 1.78, 1))],
+    'bak_boeg': [(None, BROEK, ('x', 1.36, 1.22, 1.2, 1))],
     # bemanning in het tussendek
     'tussen_touw': [
         (((3060, 1640), (3078, 1661), (3136, 1659), (3139, 1690), (3138, 1760), (3060, 1760)), STOF, ('x', 1.75, 1.85, 2.0, 1)),
@@ -268,11 +289,13 @@ LICHT = {
         (vak(3160, 1712, 3210, 1800), HUID, (232, 212, 194)),
         (vak(3076, 1770, 3112, 1850), BROEK, ('x', 2.6, 2.6, 2.6, 1))],
     'tussen_stok': [
-        (((1474, 1756), (1492, 1749), (1536, 1700), (1552, 1706), (1552, 1794), (1474, 1794)), BROEK, (84, 82, 72)),
+        (None, BROEK, ('x', .6, .57, .55, 1)),
+        (((1474, 1756), (1492, 1749), (1536, 1700), (1552, 1706), (1552, 1794), (1474, 1794)), BROEK, (72, 71, 61)),
         (((1494, 1748), (1536, 1700), (1500, 1700), (1470, 1720), (1470, 1754)), BROEK, (22, 14, 8)),
         (vak(1460, 1697, 1503, 1750), HUID, (232, 204, 194)),
         (vak(1526, 1694, 1537, 1704), STOF, (150, 138, 122))],
     'tussen_trap': [
+        (None, BROEK, ('x', 1.4, 1.36, 1.5, 1)),
         (((2338, 1654), (2362, 1652), (2380, 1674), (2379, 1698), (2425, 1700), (2425, 1742), (2396, 1728), (2370, 1721), (2350, 1702)), STOF, (216, 205, 195)),
         (vak(2320, 1721, 2378, 1740), STOF, (222, 214, 206)),
         (((2320, 1610), (2340, 1650), (2351, 1703), (2370, 1721), (2320, 1721)), STOF, (72, 52, 38)),

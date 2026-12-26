@@ -4,11 +4,11 @@
 #
 # Gebruik: activeer MPFB 2.0.18 in Blender (5.3), ga naar Scripting en voer dit bestand uit, of in de Python-console:
 #   exec(open(r'<pad>/models/build_vigilantie.py', encoding='utf-8').read(),
-#        {'__name__': '__main__', '__file__': r'<pad>/models/build_vigilantie.py', 'DO_EXPORT': True})
+#        {'__name__': '__main__', '__file__': r'<pad>/models/build_vigilantie.py', 'DO_EXPORT': 'alles'})
 # Het script maakt de scène eerst leeg en bouwt alles opnieuw op (romp, interieur, lading, figuren, licht, camera).
 # De houttexturen in models/textures/ zijn uit de foto geknipt met make_textures.py.
-# Met DO_EXPORT = True slaat het daarna vigilantie-wip.blend op, rendert de voorvertoning, bakt het licht
-# en schrijft vigilantie.glb, allemaal naast dit bestand.
+# DO_EXPORT weglaten: alleen bouwen. True: ook vigilantie-wip.blend opslaan. 'alles': daarna het licht bakken en
+# vigilantie.glb schrijven, naast dit bestand (enkele minuten; Blender reageert dan niet). Zie STATUS.md.
 # foto_render(pad) rendert vanuit de oogpunten van de foto, voor de vergelijkingsrondes.
 import bpy, bmesh, math, random, os, sys, importlib, time, json, contextlib
 import numpy as np
@@ -129,7 +129,7 @@ mat('Touw_Doek', 'rond', .85, glans=.05)
 mat('Doek_Foto', 'details', .85, glans=.05)
 mat('Goud_Foto', 'details', .30, glans=1., relief=.35, glanskleur=(1., .80, .42))
 mat('Verf_Rood', 'details', .50, glans=.10, glanskleur=(1., .70, .64))
-mat('Fig_Huid', None, .38, glans=.36, glanskleur=(1., .86, .76))
+mat('Fig_Huid', None, .36, glans=.42, glanskleur=(1., .60, .44))
 mat('Fig_Stof', 'details', .78, glans=.10)
 mat('Fig_Lak', None, .25, glans=.62, glanskleur=(1., .90, .84))
 mat('Licht_Stip', None, .9, glans=0.)
@@ -138,7 +138,7 @@ _t = next(n for n in M['Licht_Stip'].node_tree.nodes if n.type in ('VERTEX_COLOR
 _b.inputs['Emission Strength'].default_value = 1.
 M['Licht_Stip'].node_tree.links.new(_t.outputs['Color'], _b.inputs['Emission Color'])
 mat('Fig_Broek', None, .50, glans=.20, glanskleur=(.94, 1., .90))
-mat('Fig_Haar', 'details', .44, glans=.42, relief=.80)
+mat('Fig_Haar', 'details', .42, glans=.30, glanskleur=(1., .93, .82), relief=.80)
 mat('Effen', None, .60)
 mat('Effen_Lid', None, .60)
 mat('Effen_Glans', None, .30, lak=.25, glans=.35)
@@ -3788,7 +3788,7 @@ def figuur_licht(naam, kant, namen, delen, soort, kleur, regels):
                 continue
             beeld = np.array([F.beeld(*p) for p in d['v']])
             for vlak, verf, waarde in regels[n_]:
-                q = np.array(vlak, float)
+                q = np.zeros((0, 2)) if vlak is None else np.array(vlak, float)             # None: de hele figuur
                 afst, binnen = np.full(len(nr), 1e9), np.zeros(len(nr), bool)
                 for a, b in zip(q, np.roll(q, -1, 0)):
                     r = b - a
@@ -3796,10 +3796,10 @@ def figuur_licht(naam, kant, namen, delen, soort, kleur, regels):
                     afst = np.minimum(afst, np.linalg.norm(beeld - a - t[:, None] * r, axis=1))
                     kruist = (a[1] > beeld[:, 1]) != (b[1] > beeld[:, 1])
                     binnen ^= kruist & (beeld[:, 0] < a[0] + (beeld[:, 1] - a[1]) * r[0] / (r[1] if abs(r[1]) > 1e-9 else 1e-9))
-                w = np.clip(.5 + np.where(binnen, afst, -afst) / 2.4, 0, 1)                # rand van ruim twee beeldpunten breed
+                w = np.clip(.5 + np.where(binnen, afst, -afst) / 2.4, 0, 1) if len(q) else np.ones(len(nr))      # rand van ruim twee beeldpunten breed
                 m = (w > .01) & np.isin(soort[nr], verf if isinstance(verf, tuple) else (verf,))
                 if not m.any():
-                    print('licht op figuur: niets geraakt bij', n_, vlak[0])
+                    print('licht op figuur: niets geraakt bij', n_, vlak and vlak[0])
                     continue
                 if waarde[0] == 'x':
                     uit.append((nr[m], w[m], 'x', np.array(waarde[1:4], float), waarde[4]))
@@ -3812,6 +3812,11 @@ def figuur_licht(naam, kant, namen, delen, soort, kleur, regels):
     finally:
         F.KANT = None
     FIGUUR_LICHT[naam] = uit
+
+
+FIGUUR_DEEL = {}                             # onderdeel -> (materiaal per punt, nummer van de figuur per punt)
+FIGUUR_TINT = {'Mensen_Opperdek': {'Fig_Huid': (.92, .86, .82), 'Fig_Lak': (.92, .86, .82), 'Fig_Haar': (1.04, .74, .60)},
+               'Mensen_Tussendek': {'Fig_Huid': (.84, .80, .84), 'Fig_Lak': (.84, .80, .84), 'Fig_Haar': (.66, .37, .26), 'Fig_Stof': (1.90, 1.62, 1.30)}}
 
 
 def bouw_figuren():
@@ -3852,9 +3857,9 @@ def bouw_figuren():
             laag_.data.foreach_get('color', kl_)
             kl_ = kl_.reshape(-1, 4)
             kl_[:, :3] *= kleurverloop(ob.name, per_punt.astype(str), co_.reshape(-1, 3))
-            if naam == 'Mensen_Tussendek':
-                for m_, f_ in (('Fig_Haar', (.82, .62, .50)), ('Fig_Stof', (1.90, 1.62, 1.30))):
-                    kl_[per_punt.astype(str) == m_, :3] *= f_
+            for m_, f_ in FIGUUR_TINT.get(naam, {}).items():
+                kl_[per_punt.astype(str) == m_, :3] *= f_
+            FIGUUR_DEEL[ob.name] = (per_punt.astype(str), np.repeat(np.arange(len(groep)), [len(d['v']) for d in groep]))
             laag_.data.foreach_set('color', kl_.ravel())
             figuur_licht(ob.name, kant, [p['naam'] for p in wie], groep, per_punt.astype(str), kl_[:, :3], PS.LICHT)
 
@@ -4527,10 +4532,35 @@ WEB = {   # materiaal: (textuur, ruwheid, glans, glanskleur, reliëf, herhalen)
     'Hout_Snede': ('snede', .55, .06), 'Hout_Planken': ('planken', .55, .10), 'Hout_Dek': ('planken', .42, .20),
     'Vat_Gelakt': ('rond', .25, .72, (1., .72, .46), .05), 'Mast_Gelakt': ('rond', .38, .42, (1., .86, .68), .10),
     'Touw_Doek': ('rond', .85, .05), 'Doek_Foto': ('details', .85, .05), 'Goud_Foto': ('details', .30, 1., (1., .80, .42), .35),
-    'Verf_Rood': ('details', .50, .10, (1., .70, .64)), 'Fig_Huid': (None, .38, .36, (1., .86, .76)), 'Fig_Stof': ('details', .78, .10),
-    'Fig_Lak': (None, .25, .62, (1., .90, .84)), 'Fig_Broek': (None, .50, .20, (.94, 1., .90)), 'Fig_Haar': ('details', .44, .42, (1., 1., 1.), .80), 'Effen': (None, .60, .15), 'Licht_Stip': (None, .9, 0.),
+    'Verf_Rood': ('details', .50, .10, (1., .70, .64)), 'Fig_Huid': (None, .18, .66, (1., .60, .44)), 'Fig_Stof': ('details', .78, .10),
+    'Fig_Lak': (None, .16, .95, (1., .74, .62)), 'Fig_Broek': (None, .50, .20, (.94, 1., .90)), 'Fig_Haar': ('details', .28, .22, (1., .93, .82), .80), 'Effen': (None, .60, .15), 'Licht_Stip': (None, .9, 0.),
     'Effen_Lid': (None, .60, .15), 'Effen_Glans': (None, .30, .35), 'IJzer': (None, .30, .45), 'Goud': (None, .32, 1., (1., .80, .42)),
     'Standaard_Hout': ('planken', .42, .3)}
+
+
+# Geschilderde huid en haar zijn op de foto donker met felle glimlichten. Het gebakken licht is daarvoor te gelijkmatig. Per verfsoort:
+# hoe veel harder de schaduw wordt, waar die ophoudt, de tint, en hoe scherp de glans aan de lampkant blijft
+DIEPTE = {'Fig_Huid': (2.8, .14, (.54, .52, .54), 4.), 'Fig_Lak': (2.6, .14, (.55, .53, .55), 4.), 'Fig_Haar': (2., .22, (1.25, 1.08, 1.08), 3.)}
+MATGLANS = {'Bemanning': {'Fig_Huid': .5}}                           # glans die van de rest met hetzelfde materiaal afwijkt
+
+
+def verfdiepte(naam, E):
+    """Vermenigvuldiger voor het licht en de glans per punt op de mensen. Per figuur, zodat ieder even licht blijft aan de lampkant.
+    Wat van de foto af kijkt, wordt minder donker gemaakt: anders zijn het van achteren zwarte vlekken."""
+    soort, wie = FIGUUR_DEEL[naam]
+    L, f, g = E @ (.3, .6, .1), np.ones((len(E), 3)), np.ones(len(E))
+    nor = np.empty(len(E) * 3, np.float32)
+    bpy.data.objects[naam].data.vertices.foreach_get('normal', nor)
+    achter_ = np.clip((nor[1::3] - .35) * 2.5, 0, 1)
+    for i in range(wie.max() + 1):
+        for verf, (macht, minst, tint, scherp) in DIEPTE.items():
+            m = (wie == i) & (soort == verf)
+            if m.sum() > 20:
+                r = L[m] / max(np.quantile(L[m], .85), 1e-6)
+                h = np.maximum(np.minimum(r ** (macht - 1), 1.4), minst + (3. - minst) * achter_[m])
+                f[m] = h[:, None] * tint
+                g[m] = np.clip(r ** scherp, 0, 1.5) / (h * np.dot(tint, (.3, .6, .1)))         # de glans volgt het licht, niet de tint
+    return f, g
 
 
 def zet_webkleur():
@@ -4548,6 +4578,11 @@ def zet_webkleur():
         c[:, 3] = 1.
         if o.name in LICHTKAART:              # het vierde getal is hier de hoeveelheid licht, voor de glans
             E, glans = LICHTKAART[o.name].astype(np.float64), np.ones(n)
+            if o.name.startswith('Mensen'):
+                f, glans = verfdiepte(o.name, E)
+                E *= f
+            for verf, g in MATGLANS.get(o.name.split('_')[0], {}).items():
+                glans[FIGUUR_DEEL[o.name][0] == verf] = g
             for nr, w, wijze, waarde, g in FIGUUR_LICHT.get(o.name, ()):
                 if wijze == 'x':
                     E[nr] *= 1 - w[:, None] + w[:, None] * waarde
