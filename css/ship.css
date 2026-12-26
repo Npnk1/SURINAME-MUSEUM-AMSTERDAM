@@ -122,7 +122,9 @@
 [data-view=model] .plate__leaders .leader {
   left: 0 !important;
   top: 0 !important;
-  width: 1px !important;
+  /* js/ship.js rekt deze 100px op tot de lengte van de lijn. Bij 1px maakt de
+     afronding op een schermschaal van 125% of 150% de lijn te kort of te lang. */
+  width: 100px !important;
   height: 1px !important;
   rotate: none !important;
   background-color: var(--ink);

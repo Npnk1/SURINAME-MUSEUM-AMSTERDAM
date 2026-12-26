@@ -778,8 +778,9 @@
       const anchor = mobile ? {x:left+mx, y:top+my} : p.anchor;
       const dx = left + px - anchor.x, dy = top + py - anchor.y;
       p.line.hidden = false;
+      // De lijn is in css/ship.css 100px breed, vandaar het delen door 100.
       p.line.style.transform = 'translate(' + anchor.x + 'px,' + anchor.y +
-        'px) rotate(' + Math.atan2(dy, dx) + 'rad) scaleX(' + Math.hypot(dx, dy) + ')';
+        'px) rotate(' + Math.atan2(dy, dx) + 'rad) scaleX(' + Math.hypot(dx, dy) / 100 + ')';
     }
   }
 
