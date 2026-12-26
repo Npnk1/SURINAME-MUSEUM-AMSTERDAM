@@ -14,30 +14,30 @@
 <body data-role="publiek" data-page="home">
   <a class="skip-link" href="#inhoud">Naar de inhoud</a>
 
-  <header class="site-header">
+  <header class="site-header site-header--overlay">
     <div class="site-header__inner">
       <a class="brand" href="index.html">
-        <span class="brand__name">Suriname <span class="brand__star" aria-hidden="true">★</span> Museum</span>
-        <span class="brand__sub">Amsterdam</span>
+        <span class="brand__name">Suriname <span class="brand__line"><span class="brand__star" aria-hidden="true">★</span> Museum</span></span>
+        <span class="sr-only">Amsterdam</span>
       </a>
+      <nav class="public-nav" aria-label="Hoofdmenu"><a href="inloggen.html">Leerlingen</a><a href="docent-inloggen.html">Docenten</a></nav><a class="header-action" href="#keuze">Start de les</a>
     </div>
   </header>
 
   <!-- Startscherm: kies leerling of docent -->
   <main id="inhoud" class="home">
+    <header class="museum-hero">
+      <h1 id="museum-title">Welkom bij het Suriname Museum</h1>
+      <p>Interactieve les — De Vigilantie, 1778</p>
+    </header>
     <div class="container">
-      <p class="eyebrow reveal">Interactieve les — De Vigilantie, 1778</p>
-      <h1 class="home__title reveal reveal--2">Welkom bij het Suriname Museum</h1>
-      <p class="lead reveal reveal--3">Ontdek aan de hand van een scheepsmodel wat er gebeurde aan boord van het slavenschip De Vigilantie (1778).</p>
+      <h2 id="keuze">De Vigilantie, 1778</h2>
+      <p class="lead reveal reveal--3">Ontdek aan de hand van een scheepsmodel wat er gebeurde aan boord van het slavenschip <span class="ship-name">De Vigilantie (1778).</span></p>
 
       <div class="home__actions reveal reveal--4">
         <a class="btn btn--primary btn--large" href="inloggen.html">Ik ben leerling</a>
         <a class="btn btn--large" href="docent-inloggen.html">Ik ben docent</a>
       </div>
-
-      <figure class="home__visual reveal reveal--4" aria-hidden="true">
-        <img src="img/vigilantie-cutout.png" width="1471" height="632" alt="">
-      </figure>
     </div>
   </main>
 
