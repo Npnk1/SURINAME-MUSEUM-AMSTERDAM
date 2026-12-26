@@ -3571,7 +3571,7 @@ def bouw_stuurwerk():
 
 # ------------------------------------------------------------------ geschut, luikdeksel en ketting
 # (x, y onder de knop, draaiing, hoogte van de mond, draaiing van de loop op het rolpaard, plek waar de boord begint, licht op de loop)
-KANONNEN = [(-2.025, 2.923, .005, .503, 0., .742, (1.75, 1.55, 1.45), .86, ((.1, 1.25), (.25, 1.2), (.5, .62), (.61, .5))), (.67, 2.935, -.007, .503, 0., .684, (1.10, 1.08, 1.14), .748, ((.1, 2.3), (.25, 2.2), (.45, 1.35), (.61, 1.1))),
+KANONNEN = [(-2.025, 2.923, .005, .503, 0., .742, (1.75, 1.55, 1.50), .86, ((.1, 1.3), (.27, 1.5), (.5, .52), (.61, .40))), (.67, 2.935, -.007, .503, 0., .684, (1.10, 1.04, 1.08), .748, ((.1, 1.95), (.25, 1.8), (.45, .90), (.61, .72))),
             (3.33, 2.85, .176, .52, -.215, .50, (.96, .74, .72), .748, ((.1, .77), (.6, .77)))]
 
 
@@ -3584,7 +3584,7 @@ def kanon(mb, x0, y0, draai_, hm, los_, bm, lk, lb, lv):
     mb.blok(-.226, .226, -.079, bm, .0, .053, 'noten', 'x', kl=(.65, .57, .47), kopkl=(.045, .05, .09), fase=.004)
     n_, k = mb.nerf('noten'), mb.kaart(.46, .9)
     mb.los([(-.222, -.075, .0532), (.222, -.075, .0532), (.222, bm, .0532), (-.222, bm, .0532)], [n_(-.222, 0), n_(.222, 0), n_(.222, 1), n_(-.222, 1)],
-           'Hout_Planken', (2.3, 3.3, 3.9), (k, [(0, 0), (.444, 0), (.444, bm + .075), (0, bm + .075)]), (0, 0, 1))
+           'Hout_Planken', (1.75, 2.2, 2.6), (k, [(0, 0), (.444, 0), (.444, bm + .075), (0, bm + .075)]), (0, 0, 1))
     # wangen: vier treden, van boven bleek, van voren donker
     treden = [(.19, .2055, .2085), (.33, .256, .265), (.47, .305, .310), (.61, .363, .383)]
     for s in (-1, 1):
@@ -3604,7 +3604,7 @@ def kanon(mb, x0, y0, draai_, hm, los_, bm, lk, lb, lv):
             mb.los([(ai, b0, h0), (au, b0, h0), (au, b1, h1), (ai, b1, h1)], [n_(b0, .1), n_(b0, .5), n_(b1, .5), n_(b1, .1)], 'Hout_Planken', (.60, 1.50, 4.2),
                    (kt, [(t_, 0), (t_, .03), (t_ + b1 - b0, .03), (t_ + b1 - b0, 0)]), (0, 0, 1))
             t_ += b1 - b0 + .01
-            mb.los([(ai, b0, vorig), (au, b0, vorig), (au, b0, h0), (ai, b0, h0)], [n_(vorig, .1), n_(vorig, .5), n_(h0, .5), n_(h0, .1)], 'Hout_Planken', (.34, .34, .75),
+            mb.los([(ai, b0, vorig), (au, b0, vorig), (au, b0, h0), (ai, b0, h0)], [n_(vorig, .1), n_(vorig, .5), n_(h0, .5), n_(h0, .1)], 'Hout_Planken', (.22, .23, .46),
                    (kt, [(t_, 0), (t_, .03), (t_ + h0 - vorig, .03), (t_ + h0 - vorig, 0)]), (0, -1, 0))
             t_ += h0 - vorig + .01
             vorig = h1
@@ -4539,16 +4539,17 @@ WEB = {   # materiaal: (textuur, ruwheid, glans, glanskleur, reliëf, hoe sterk 
     'Vat_Gelakt': ('rond', .27, .72, (1., .72, .46), .05, 1.), 'Mast_Gelakt': ('rond', .38, .42, (1., .86, .68), .10),
     'Spriet_Gelakt': ('rond', .32, .46, (1., .53, .32), .10, .6),
     'Touw_Doek': ('rond', .85, .05), 'Doek_Foto': ('details', .85, .05), 'Goud_Foto': ('details', .30, 1., (1., .80, .42), .35),
-    'Verf_Rood': ('details', .50, .10, (1., .70, .64)), 'Fig_Huid': (None, .18, .66, (1., .60, .44)), 'Fig_Stof': ('details', .78, .10),
-    'Fig_Lak': (None, .16, .95, (1., .74, .62)), 'Fig_Broek': (None, .50, .20, (.94, 1., .90)), 'Fig_Haar': ('details', .28, .22, (1., .93, .82), .80), 'Effen': (None, .60, .15), 'Licht_Stip': (None, .9, 0.),
-    'Effen_Lid': (None, .60, .15), 'Effen_Glans': (None, .30, .35), 'IJzer': (None, .30, .45), 'Goud': (None, .32, 1., (1., .80, .42)),
+    'Verf_Rood': ('details', .50, .10, (1., .70, .64)), 'Fig_Huid': (None, .26, .56, (1., .60, .44)), 'Fig_Stof': ('details', .78, .10),
+    'Fig_Lak': (None, .22, .46, (1., .74, .62)), 'Fig_Broek': (None, .50, .20, (.94, 1., .90)), 'Fig_Haar': ('details', .28, .22, (1., .93, .82), .80), 'Effen': (None, .60, .15), 'Licht_Stip': (None, .9, 0.),
+    'Effen_Lid': (None, .60, .15), 'Effen_Glans': (None, .30, .35), 'IJzer': (None, .24, .60, (1., .84, .68)), 'Goud': (None, .32, 1., (1., .80, .42)),
     'Standaard_Hout': ('planken', .42, .3)}
 
 
 # Geschilderde huid en haar zijn op de foto donker met felle glimlichten. Het gebakken licht is daarvoor te gelijkmatig. Per verfsoort:
 # hoe veel harder de schaduw wordt, waar die ophoudt, de tint, en hoe scherp de glans aan de lampkant blijft
-DIEPTE = {'Fig_Huid': (2.8, .14, (.54, .52, .54), 4.), 'Fig_Lak': (2.6, .14, (.55, .53, .55), 4.), 'Fig_Haar': (2., .22, (1.25, 1.08, 1.08), 3.)}
-MATGLANS = {'Bemanning': {'Fig_Huid': .5}}                           # glans die van de rest met hetzelfde materiaal afwijkt
+DIEPTE = {'Fig_Huid': (2.8, .14, (.52, .48, .48), 4.), 'Fig_Lak': (2.6, .10, (.46, .37, .37), 4.), 'Fig_Haar': (2., .22, (1.25, 1.08, 1.08), 3.)}
+MATGLANS = {'Bemanning': {'Fig_Huid': .5}, 'Mensen_Opperdek': {'Fig_Huid': .8},             # sterkte van de glimlichten per groep
+            'Mensen_Tussendek': {'Fig_Huid': .9, 'Fig_Lak': 3.4, 'Fig_Haar': .5}}
 # Hetzelfde voor onderdelen van hout: één getal, of een verloop langs X
 DEELGLANS = {'Boegspriet': ((7.3, 9.25, 9.65, 9.95, 10.26, 10.66, 11.07, 11.32, 11.57, 11.82, 12.33), (.5, .8, 1.35, 1.2, .5, .5, .85, 2.1, 2.8, 1.5, 1.)),
              'Mast_Snauwmast': .35, 'Vaten_Achter': .5, 'Vat_A2': .65, 'Vat_A3': .7, 'Vat_A4': .75, 'Vat_B2': .65, 'Vat_C2': .7, 'Vat_L1': .8, 'Vat_L3': .85,
@@ -4602,8 +4603,10 @@ def zet_webkleur():
             if o.name.startswith('Mensen'):
                 f, glans = verfdiepte(o.name, E)
                 E *= f
-            for verf, g in MATGLANS.get(o.name.split('_')[0], {}).items():
-                glans[FIGUUR_DEEL[o.name][0] == verf] = g
+            for groep, regel in MATGLANS.items():
+                if o.name.startswith(groep):
+                    for verf, g in regel.items():
+                        glans[FIGUUR_DEEL[o.name][0] == verf] *= g
             for nr, w, wijze, waarde, g in FIGUUR_LICHT.get(o.name, ()):
                 if wijze == 'x':
                     E[nr] *= 1 - w[:, None] + w[:, None] * waarde

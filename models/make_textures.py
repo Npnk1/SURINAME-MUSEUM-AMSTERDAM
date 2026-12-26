@@ -774,7 +774,7 @@ if 'details' in ALLEEN:
     f = np.hypot(fx, fy)
     g = np.fft.irfft2(np.fft.rfft2(r_) * np.exp(-((f - 21) / 9.) ** 2), (h, w))
     g = np.clip(g / g.std() / 1.6, -1, 1)[..., None]
-    DET[y:y + h, x:x + w] = np.where(g < 0, lin(alb(np.array((30, 27, 21)) / 255.)) * (1 + .55 * g), lin(alb(np.array((30, 27, 21)) / 255.)) * (1 - g) + lin(alb(np.array((50, 47, 37)) / 255.)) * g)
+    DET[y:y + h, x:x + w] = np.where(g < 0, lin(alb(np.array((31, 29, 24)) / 255.)) * (1 + .25 * g), lin(alb(np.array((31, 29, 24)) / 255.)) * (1 - g) + lin(alb(np.array((38, 36, 30)) / 255.)) * g)
     x, y, w, h = F.DOEK_PLEK['effen']
     DET[y:y + h, x:x + w] = 1.
     bewaar(srgb(DET), 'details.png')
