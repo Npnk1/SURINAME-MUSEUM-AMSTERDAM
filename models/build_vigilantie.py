@@ -125,6 +125,7 @@ mat('Hout_Planken', 'planken', .55, glans=.10)
 mat('Hout_Dek', 'planken', .42, glans=.20)
 mat('Vat_Gelakt', 'rond', .25, glans=.72, relief=.08, glanskleur=(1., .72, .46))
 mat('Mast_Gelakt', 'rond', .38, glans=.42, relief=.10, glanskleur=(1., .86, .68))
+mat('Spriet_Gelakt', 'rond', .32, glans=.45, relief=.10, glanskleur=(1., .55, .33))
 mat('Touw_Doek', 'rond', .85, glans=.05)
 mat('Doek_Foto', 'details', .85, glans=.05)
 mat('Goud_Foto', 'details', .30, glans=1., relief=.35, glanskleur=(1., .80, .42))
@@ -2596,7 +2597,12 @@ def bouw_masten():
     kap = .237 / (p1 - p0).length                                                          # over deze lengte loopt het eind rond toe
     r_ = lambda t: (r0 + (r1 - r0) * t) * (1 - max((t - 1 + kap) / kap, 0) ** 2.89) ** (1 / 2.89)
     prof = [(0, r0 - .012), (.003, r0)] + [(i / n, r_(i / n)) for i in range(1, n)] + [(1 - kap * (1 - s), r_(1 - kap * (1 - s))) for s in (.12, .36, .56, .72, .84, .925, .975, .995)]
-    mb.draai(p0, p1, prof, 40, 'Mast_Gelakt', lambda t, h: meng((1.1, 1.08, .84), (.50, .52, .60), smooth01(.32, .66, t)), uv_mast(1216), oog=True)
+
+    def sprietkleur(t, h):
+        """Donkerder naar de punt. Langs de onderkant ligt weerschijn van de lichte zaal."""
+        op = np.interp(t, (.35, .5, .65, .79, .91, 1), (0, 1.2, 2., 3.2, 1.6, 1.)) * smooth01(np.interp(t, (.5, .79), (.14, .08)), .21, h) * (1 - smooth01(.45, .6, h))
+        return tuple(float(x * (1 + op)) for x in meng((1.1, 1.08, .84), (.50, .52, .60), smooth01(.32, .66, t)))
+    mb.draai(p0, p1, prof, 40, 'Spriet_Gelakt', sprietkleur, uv_mast(1216), oog=True, vloei=True)
     d = (p1 - p0).normalized()
     # het ronde eind staat een beetje scheef op de spriet
     w_ = d.cross(Vector((0, -1, 0)))
@@ -2637,7 +2643,7 @@ def bouw_masten():
             q = [Vector(mb.v[x[0]]) for x in d_]
             if sum(((a_ - q[0]).cross(b_ - q[0]) for a_, b_ in zip(q, q[1:] + q[:1])), Vector()).dot(d) > 0:
                 d_.reverse()
-            mb.vlak([x[0] for x in d_], [x[1] for x in d_], 'Mast_Gelakt', kl_, (st_[0], [x[2] for x in d_]), False)
+            mb.vlak([x[0] for x in d_], [x[1] for x in d_], 'Spriet_Gelakt', kl_, (st_[0], [x[2] for x in d_]), False)
     # de spriet is met de hand geschaafd en loopt een klein beetje krom
     krom = lijn([(X_(u), dv / 315) for u, dv in ((6494, 0), (6620, 1), (6800, 7), (7000, 12), (7200, 16), (7450, 17), (7600, 14), (7700, 10),
                                                  (7800, 4), (7900, -2), (7980, -7), (8070, -10))])
@@ -4528,9 +4534,10 @@ def bak_hoekpunten(samples=512, zacht=1):
 # Hoekpuntkleur en lichtkaart staan er samengedrukt in, zodat donker en licht allebei genoeg stappen houden:
 #   kleur = COLOR_0^2 * kleurschaal        licht = lichtkaart^3 * lichtschaal
 KLEURSCHAAL = 6.
-WEB = {   # materiaal: (textuur, ruwheid, glans, glanskleur, reliëf, herhalen)
+WEB = {   # materiaal: (textuur, ruwheid, glans, glanskleur, reliëf, hoe sterk de nerf de glans onderbreekt)
     'Hout_Snede': ('snede', .55, .06), 'Hout_Planken': ('planken', .55, .10), 'Hout_Dek': ('planken', .42, .20),
-    'Vat_Gelakt': ('rond', .25, .72, (1., .72, .46), .05), 'Mast_Gelakt': ('rond', .38, .42, (1., .86, .68), .10),
+    'Vat_Gelakt': ('rond', .27, .72, (1., .72, .46), .05, 1.), 'Mast_Gelakt': ('rond', .38, .42, (1., .86, .68), .10),
+    'Spriet_Gelakt': ('rond', .32, .46, (1., .53, .32), .10, .6),
     'Touw_Doek': ('rond', .85, .05), 'Doek_Foto': ('details', .85, .05), 'Goud_Foto': ('details', .30, 1., (1., .80, .42), .35),
     'Verf_Rood': ('details', .50, .10, (1., .70, .64)), 'Fig_Huid': (None, .18, .66, (1., .60, .44)), 'Fig_Stof': ('details', .78, .10),
     'Fig_Lak': (None, .16, .95, (1., .74, .62)), 'Fig_Broek': (None, .50, .20, (.94, 1., .90)), 'Fig_Haar': ('details', .28, .22, (1., .93, .82), .80), 'Effen': (None, .60, .15), 'Licht_Stip': (None, .9, 0.),
@@ -4542,6 +4549,11 @@ WEB = {   # materiaal: (textuur, ruwheid, glans, glanskleur, reliëf, herhalen)
 # hoe veel harder de schaduw wordt, waar die ophoudt, de tint, en hoe scherp de glans aan de lampkant blijft
 DIEPTE = {'Fig_Huid': (2.8, .14, (.54, .52, .54), 4.), 'Fig_Lak': (2.6, .14, (.55, .53, .55), 4.), 'Fig_Haar': (2., .22, (1.25, 1.08, 1.08), 3.)}
 MATGLANS = {'Bemanning': {'Fig_Huid': .5}}                           # glans die van de rest met hetzelfde materiaal afwijkt
+# Hetzelfde voor onderdelen van hout: één getal, of een verloop langs X
+DEELGLANS = {'Boegspriet': ((7.3, 9.25, 9.65, 9.95, 10.26, 10.66, 11.07, 11.32, 11.57, 11.82, 12.33), (.5, .8, 1.35, 1.2, .5, .5, .85, 2.1, 2.8, 1.5, 1.)),
+             'Mast_Snauwmast': .35, 'Vaten_Achter': .5, 'Vat_A2': .65, 'Vat_A3': .7, 'Vat_A4': .75, 'Vat_B2': .65, 'Vat_C2': .7, 'Vat_L1': .8, 'Vat_L3': .85,
+             'Vat_S2': .4, 'Vat_S3': .7, 'Vat_S5': .75, 'Vat_F2': 1.7, 'Vat_F3': 1.6, 'Vat_G1': 1.5, 'Vat_G2': 1.4, 'Vat_G3': 1.5, 'Vat_G4': 1.7,
+             'Vat_H1': .2, 'Vat_H3': .6}
 
 
 def verfdiepte(naam, E):
@@ -4576,6 +4588,15 @@ def zet_webkleur():
         t.data.foreach_get('color', c)
         c = c.reshape(n, 4).copy()
         c[:, 3] = 1.
+        if o.name in DEELGLANS:
+            g, x = DEELGLANS[o.name], np.empty(len(me.vertices) * 3, np.float32)
+            me.vertices.foreach_get('co', x)
+            x = x[0::3]
+            if t.domain == 'CORNER':
+                i = np.empty(n, np.int32)
+                me.loops.foreach_get('vertex_index', i)
+                x = x[i]
+            c[:, 3] = np.interp(x, *g) if isinstance(g, tuple) else g
         if o.name in LICHTKAART:              # het vierde getal is hier de hoeveelheid licht, voor de glans
             E, glans = LICHTKAART[o.name].astype(np.float64), np.ones(n)
             if o.name.startswith('Mensen'):
@@ -4711,11 +4732,11 @@ def schrijf_glb(path, tmp=None):
                 metlicht.setdefault(p['material'], set()).add(not any(kaart_.get(i, {False})))
     for i, mt in enumerate(js.get('materials', ())):
         naam = mt['name'].split('.')[0]
-        w = tuple(WEB[naam]) + ((1., 1., 1.), 0.)[len(WEB[naam]) - 3:]
-        beeld_, ruwheid, glans, gkleur, rel = w
+        w = tuple(WEB[naam]) + ((1., 1., 1.), 0., 0.)[len(WEB[naam]) - 3:]
+        beeld_, ruwheid, glans, gkleur, rel, nerf_ = w
         assert len(metlicht.get(i, {True})) == 1, naam
         nieuw = {'name': naam, 'doubleSided': naam != 'Licht_Stip', 'pbrMetallicRoughness': {'metallicFactor': 0, 'roughnessFactor': ruwheid},
-                 'extras': {'glans': glans, 'glanskleur': list(gkleur), 'relief': rel}}
+                 'extras': {'glans': glans, 'glanskleur': list(gkleur), 'relief': rel, 'nerf': nerf_}}
         if beeld_:
             nieuw['pbrMetallicRoughness']['baseColorTexture'] = {'index': plek_[beeld_]}
         if metlicht.get(i, {True}) == {True}:

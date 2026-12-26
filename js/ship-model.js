@@ -84,7 +84,7 @@ const fragmentHead = `
   centroid varying vec2 woodUv, lightUv;
   uniform vec2 band;
   uniform vec3 centre, gloss;
-  uniform float amount, radius, lightScale, eyeSide, split, photoAmount, outer;
+  uniform float amount, radius, lightScale, eyeSide, split, photoAmount, outer, vein;
   vec3 lampShine(vec3 lamp, vec3 view, vec3 normal, PhysicalMaterial material) {
     vec3 l = normalize((viewMatrix * vec4(lamp - modelPoint, 0.)).xyz);
     return BRDF_GGX(l, view, normal, material) * saturate(dot(normal, l));
@@ -115,16 +115,24 @@ const fragmentMap = `
   #endif
 `;
 const fragmentLight = `
+  vec3 coat = gloss;
   #ifdef USE_LIGHTMAP
     vec3 baked = texture2D(lightMap, lightUv, -.75).rgb;
     baked *= baked * baked * lightScale;
     float lit = dot(baked, vec3(.3, .6, .1));
     reflectedLight.indirectDiffuse = diffuseColor.rgb * baked * 1.03;
+    coat *= vColor.a;
   #else
     float lit = vColor.a;
     reflectedLight.indirectDiffuse = diffuseColor.rgb * 1.1;
   #endif
-  material.specularColor = gloss;
+  #ifdef USE_BUMPMAP
+    // Donkere nerven en groeven in het hout onderbreken de glans van de lak.
+    vec3 here = texture2D(map, woodUv).rgb, around = texture2D(map, woodUv, 5.).rgb;
+    float bare = dot(here, vec3(.3, .6, .1)) / max(dot(around, vec3(.3, .6, .1)), .01);
+    coat *= mix(1., min(bare * bare, 2.), vein);
+  #endif
+  material.specularColor = coat;
   // Kijk vanuit het standpunt dat bij deze kant van de foto hoort.
   vec3 eye = cameraPosition;
   if (eyeSide < .5) eye.xy += photoAmount * eye.z / ${photo.distance.toFixed(1)} * vec2(${(photo.left[0] - photo.eye[0]).toFixed(3)}, ${(photo.left[1] - photo.eye[1]).toFixed(3)});
@@ -139,7 +147,7 @@ const fragmentLight = `
   vec3 toEye = normalize(eye - modelPoint);
   shine *= mix(.1, 1., smoothstep(-.5, .35, toEye.z)) * mix(1., .4, smoothstep(5.3, 6.4, modelPoint.y)) * mix(1., .15, smoothstep(5.8, 6.7, modelPoint.y));
   // De lak van de boegspriet vangt een tweede lamp, rechts boven de boeg.
-  if (modelPoint.x > 6.4 && modelPoint.y > 4.4) shine += .25 * smoothstep(-.5, .35, toEye.z) * lampShine(vec3(17.4, 28.5, 18.1), seen, normal, material);
+  if (modelPoint.x > 6.4 && modelPoint.y > 4.4) shine += .25 * smoothstep(-.5, .35, toEye.z) * lampShine(vec3(18.7, 25.6, 21.), seen, normal, material);
   reflectedLight.directSpecular = min(shine * lit * PI, vec3(1.6));
   // Weerspiegeling: naar voren de donkere zaal, naar binnen het verlichte hout.
   vec3 mirror = inverseTransformDirection(reflect(-seen, normal), viewMatrix);
@@ -151,7 +159,7 @@ const fragmentLight = `
   float inside = (1. - outer) * max(down * (1. - smoothstep(-.3, .3, deckAt)),
     (1. - down) * smoothstep(-.1, .4, -mirror.z) * (between ? 1. : 1. - smoothstep(4.4, 5.2, hullAt)));
   reflectedLight.indirectSpecular = mix(vec3(.048, .055, .066) * min(1., lit * 1.5 + .06), vec3(.36, .165, .042) * min(1., lit * 1.5 + .03), inside)
-    * EnvironmentBRDF(normal, seen, gloss, 1., material.roughness);
+    * EnvironmentBRDF(normal, seen, coat, 1., material.roughness);
 `;
 const fragmentFocus = `
   float edge = max(band.x-modelPoint.y, modelPoint.y-band.y);
@@ -180,7 +188,7 @@ function lighting(ship, {lichtschaal, kleurschaal}, anisotropy) {
     const key = source.uuid + side + split + outer;
     if (cache.has(key)) return cache.get(key);
     const material = source.clone();
-    const {glans = .1, glanskleur = [1,1,1], relief = 0} = source.userData;
+    const {glans = .1, glanskleur = [1,1,1], relief = 0, nerf = 0} = source.userData;
     if (material.aoMap) {
       material.lightMap = material.aoMap;
       material.aoMap = null;
@@ -195,6 +203,7 @@ function lighting(ship, {lichtschaal, kleurschaal}, anisotropy) {
       split: {value:split},
       outer: {value:outer},
       gloss: {value:new T.Vector3(...glanskleur).multiplyScalar(.08 * glans)},
+      vein: {value:nerf},
       lightScale: {value:lichtschaal},
       colourScale: {value:kleurschaal}
     };
