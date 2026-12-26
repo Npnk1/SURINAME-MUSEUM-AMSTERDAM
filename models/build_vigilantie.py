@@ -251,15 +251,18 @@ def fotokleur(c):
 
 
 def kleurverloop(naam, mats, co):
-    """Vermenigvuldiger (n x 3) voor punten co (n x 3) met materiaalnamen mats van een onderdeel."""
+    """Vermenigvuldiger (n x 3) voor punten co (n x 3) met materiaalnamen mats van een onderdeel. Een regel in kleuren.json:
+    onder- en bovengrens in z, de as, de kleur op punten langs die as, en soms nog een onder- en bovengrens in x."""
     f = np.ones((len(co), 3))
     for g in set(mats):
-        for z0, z1, as_, punten in KLEUREN.get(naam + '|' + g, ()):
+        for z0, z1, as_, punten, *grens in KLEUREN.get(naam + '|' + g, ()):
             m = (mats == g) & (co[:, 2] >= z0) & (co[:, 2] < z1)
+            if grens:
+                m &= (co[:, 0] >= grens[0]) & (co[:, 0] < grens[1])
             p = np.array(punten)
             t = co[m, 'xyz'.index(as_)]
             for c in range(3):
-                f[m, c] = np.interp(t, p[:, 0], p[:, 1 + c])
+                f[m, c] *= np.interp(t, p[:, 0], p[:, 1 + c])
     return f
 
 
@@ -420,7 +423,7 @@ class MB:
         scherp(u, v): waar de rand niet afgeschuind is, omdat daar een ander stuk hout tegenaan ligt."""
         ws = [0. if scherp and scherp(u, v) else 1. for u, v in poly]
         # de rand zit iets achter het voorvlak: daar moet hij op de lijn van de foto liggen
-        q = [Vector((F.X(u), F.Z(v))) if recht else Vector(F.plek(u, v, y0 + fase)[::2]) for u, v in poly]
+        q = [Vector((F.X(u), F.Z(v))) if recht else Vector(F.plek(u, v, y0 + fase * w)[::2]) for (u, v), w in zip(poly, ws)]
         opp = sum(a.x * b.y - b.x * a.y for a, b in zip(q, q[1:] + q[:1])) / 2
         if opp < 0:
             q.reverse()
@@ -504,7 +507,7 @@ class MB:
         for r in range(rijen):
             t0, t1 = ts[r], ts[r + 1]
             n_ = s.nerf(hout, H / rijen if hout == 'paneel' and rijen == 1 and H < .45 else None)
-            k_ = kl or tint(.045)
+            k_ = (kl[r] if isinstance(kl, list) else kl) or tint(.045)
             for i in range(delen):
                 a0, a1 = i / delen, (i + 1) / delen
                 q = [(max(a0, fw), max(t0, fh)), (min(a1, 1 - fw), max(t0, fh)), (min(a1, 1 - fw), min(t1, 1 - fh)),
@@ -516,7 +519,7 @@ class MB:
                     s.los([P(a, t, dik) for a, t in q], [n_(a * W, (t - t0) / (t1 - t0)) for a, t in q], mi, k_,
                           (kr, [(a * W, t * H) for a, t in q]), -nrm)
         n_ = s.nerf(hout, dik)
-        k_ = rand_kl or kl or tint(.045)
+        k_ = rand_kl or (kl[0] if isinstance(kl, list) else kl) or tint(.045)
         rnd = [(0, 0), (1, 0), (1, 1), (0, 1)]
         inn = [(fw, fh), (1 - fw, fh), (1 - fw, 1 - fh), (fw, 1 - fh)]
         om = 0.
@@ -1401,7 +1404,7 @@ def bouw_snede():
         poly = F.rond(poly) if naam in ('binnensteven', 'buitensteven', 'knie') else poly
         mb.plaat(poly, y0, y1, hout, .006 if dun else .010 if naam == 'zaathout' else .005 if naam in ('kiel', 'voet') else .0012 if naam in ('buitensteven', 'knie') else .004, zij_foto=.17 if naam == 'binnensteven' else 0.,
                  rug=lambda x, z: .06 if x > F.X(7180) and z > F.Z(1262) else 0., fotokl=(fk, fk, fk),
-                 scherp=(lambda u, v: v < 2424 and u > F.tussen(MIDDEN_STEVEN, v)) if naam == 'binnensteven' else None)
+                 scherp={'binnensteven': lambda u, v: u < 5968 or v < 2424 and u > F.tussen(MIDDEN_STEVEN, v), 'zaathout': lambda u, v: v < 2433}.get(naam))
     mb.build('Romp_Kiel_en_Stevens', C_ROMP)
 
     mb = MB()
@@ -1419,7 +1422,7 @@ def bouw_snede():
     # De gezaagde ronding op het opvulhout: licht kops hout naar voren.
     poly = F.LAT_BOVEN + F.LAT_ONDER[::-1]
     # de achterkant wijkt: vanaf de foto zie je de bovenkant van deze lat niet, het vat begint er meteen achter
-    mb.plaat(poly, -.004, .30, 'ceder', .0025, kl=(.42, .34, .30), wijk=lambda x, z: .085, rug=lambda x, z: .10)
+    mb.plaat(poly, -.004, .30, 'ceder', .0025, kl=(.42, .34, .30), wijk=lambda x, z: .085, rug=lambda x, z: .10 + .075 * smooth01(F.X(2040), F.X(2110), x))
     # De spiegel loopt achter het voorste raam door tot de verre hoek, iets teruggelegd.
     for naam, kl in (('spiegelplank', (.62, .56, .60)), ('spiegellas', (.62, .56, .60)), ('spiegelkop', (.62, .56, .60))):
         poly = F.PLATEN[naam][3]
@@ -1544,7 +1547,7 @@ def bouw_snede():
         xa, xb = a + (b - a) * i / n, a + (b - a) * (i + 1) / n
         z0, z1 = [F.Z(F.tussen(l, F.U((xa + xb) / 2))) for l in (F.BLOK_ONDER, F.BLOK_BOVEN)]
         mb.los([(xa, .088, z0 - .01), (xb, .088, z0 - .01), (xb, .088, z1 + .01), (xa, .088, z1 + .01)],
-               [n_(xa, .9), n_(xb, .9), n_(xb, .1), n_(xa, .1)], 'Hout_Planken', (.66, .50, .42),
+               [n_(xa, .9), n_(xb, .9), n_(xb, .1), n_(xa, .1)], 'Hout_Planken', (1.27, 1.05, .87),
                (k, [(xa - a, 0), (xb - a, 0), (xb - a, .17), (xa - a, .17)]), (0, -1, 0))
         mb.los([(xa, .006, z0 + .003), (xb, .006, z0 + .003), (xb, .09, z0 + .003), (xa, .09, z0 + .003)],
                [n2_(xa, .7), n2_(xb, .7), n2_(xb, .2), n2_(xa, .2)], 'Hout_Planken', (1.5, 1.45, 1.35),
@@ -1672,8 +1675,46 @@ G_TUSSEN = (F.X(1959), F.X(2288), -.1, .44)
 G_RUIM = (F.X(3962), F.X(4677), -.1, .755)
 
 
+def bouw_ruimvloer():
+    """Lichte vloer onder de vaten. De voorrand volgt de lijn op de foto: achter de honingkleurige voorste plank, bij de achtersteven
+    achter de gezaagde lat. Verder naar achteren ligt de gewone vloer."""
+    dek('Dek_Ruim_Vloer', lambda x: Z_RUIM - .012, F.X(2300), F.X(6150), y0=.62, onder=False)
+    mb = MB()
+    lijn_, plank_ = lijn(F.VLOER_RAND), lijn(F.PLATEN['vloerrand_achter'][3][:4] + F.PLATEN['vloerrand_midden'][3][1:7])
+
+    def begin(u):                             # waar de blik langs de rand van de plank op de vloer komt: (y, z)
+        z = F.plek(u, plank_(u), .004)[2] + .002
+        a, b = 0., .5
+        for _ in range(30):
+            y = (a + b) / 2
+            a, b = (y, b) if F.plek(u, lijn_(u), y)[2] > z else (a, y)
+        return y, z
+    y1 = begin(2315)[0]
+    us, voor = [2030, 2064, 2098, 2125, 2152, 2178, 2198, 2216] + [2250 + 36 * i for i in range(109)], []
+    for u in us:
+        if u < 2315:
+            y = float(np.interp(u, (2030, 2315), (.004, y1)))
+            x, y, z = F.plek(u, lijn_(u) + 1.5, y)
+            ys = y + .09
+            if u < 2217:                      # hier begint de schaduw, gemeten op de foto
+                ys = max(y + .002, 10 * ((F.oog(x)[1] - z) / (F.oog(x)[1] - F.Z(F.tussen(F.VLOER_DONKER, u))) - 1))
+            voor.append((x, y, z, ys, .34))
+        else:
+            y, z = begin(u)
+            voor.append((F.plek(u, lijn_(u), y)[0], y, z, y + .12, .62))
+    n_ = mb.nerf('paneel', .4)
+
+    def P(i, j):
+        x, y, z, ys, y_ = voor[i]
+        return Vector((x, (y, ys, (ys + y_) / 2, y_)[j], z))
+    mb.rooster(P, lambda i, j: [n_(P(a, b).x, P(a, b).y / .4) for a, b in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))], len(us) - 1, 3, 13.3, .62,
+               'Hout_Planken', lambda i, j: (.013, .010, .008) if j and us[i] < 2215 else (1, 1, 1), naar=(0, 0, 1), glad=False, gewicht=1.5, st=lambda i, j: (P(i, j).x - voor[0][0], P(i, j).y))
+    mb.build('Dek_Ruim_Rand', C_ROMP)
+
+
 def bouw_dekken():
-    dek('Dek_Ruim_Vloer', lambda x: Z_RUIM - .012, F.X(2300), F.X(6150), y0=.0, kl=(1.02, 1.0, .95), onder=False)
+    with eigen_toeval(16, 805):
+        bouw_ruimvloer()
     dek('Dek_Tussendek', Z_TUSSEN, x_aft_b(Z_TUSSEN(-10.4)) + .03, F.X(6815), (G_TUSSEN, G_RUIM), rand=F.DEKRANDEN['tussendek'], kl=(.70, .58, .60))
     dek('Dek_Opperdek', Z_OPPER, F.X(712), F.X(6975), (G_LADDER, G_LUIK, G_KLEIN), rand=F.DEKRANDEN['opperdek'], kl=(.88, .82, .82))
     dek('Dek_Achterdek', Z_ACHTER, F.X(434), F.X(3140), (G_ACHTER,), rand=F.DEKRANDEN['achterdek'],
@@ -1731,6 +1772,45 @@ def wand(mb, x0, y0, x1, y1, z0, z1, dik=.04, **kw):
     mb.bord(a, dik, **kw)
 
 
+SCHADUW_VLAK = {}                            # 'Schaduw_...' -> veelhoeken die alleen schaduw geven
+
+
+def schaduw_op(naam, vlak, lamp, *veelhoeken, los=.012):
+    """Legt een schaduw precies op de plek waar hij op de foto ligt. vlak: drie punten van de wand, veelhoeken: beeldpunten van de foto.
+    De veelhoek komt vlak voor de wand te hangen, in de richting van de lamp verschoven, en is zelf niet te zien."""
+    a, b, c = [Vector(p) for p in vlak]
+    n, L = (b - a).cross(c - a).normalized(), Vector(lamp)
+    if n.dot(L - a) < 0:
+        n = -n
+    for veelhoek in veelhoeken:
+        q = []
+        for u, v in veelhoek:
+            lo, hi = -1., 4.
+            f = lambda y: (Vector(F.plek(u, v, y)) - a).dot(n)
+            for _ in range(40):
+                m = (lo + hi) / 2
+                if (f(m) > 0) == (f(lo) > 0):
+                    lo = m
+                else:
+                    hi = m
+            p = Vector(F.plek(u, v, lo))
+            q.append(tuple(p + (L - p) * (los / (L - p).dot(n))))
+        SCHADUW_VLAK.setdefault(naam, []).append(q)
+
+
+def bouw_schaduwvlakken():
+    for naam, vlakken in SCHADUW_VLAK.items():
+        me = bpy.data.meshes.new(naam)
+        punten, zijden = [], []
+        for q in vlakken:
+            zijden.append(tuple(range(len(punten), len(punten) + len(q))))
+            punten += q
+        me.from_pydata(punten, [], zijden)
+        ob = bpy.data.objects.new(naam, me)
+        C_LICHT.objects.link(ob)
+        ob.visible_camera = ob.visible_glossy = ob.visible_diffuse = ob.visible_transmission = False
+
+
 def bouw_kajuiten():
     mb = MB()
     zo, za = Z_OPPER, lambda x, y=0.: achter(x, y) - .05
@@ -1739,13 +1819,24 @@ def bouw_kajuiten():
     lb, rb, ro, lo = hoek(985, 940, y0), hoek(1457, 962, y0), hoek(1491, 1528.6, y0), hoek(1022, 1528.6, y0)
     lb.z, rb.z = za(lb.x, lb.y), za(rb.x, rb.y)
     lo.z, ro.z = zo(lo.x), zo(ro.x)
-    mb.bord((lb, rb, ro, lo), .045, 'paneel', rijen=3, kl=(.60, .62, .66))
+    kier = (.17, .11, .07)                    # donkere kieren tussen de panelen
+    mb.bord((lb, rb, ro, lo), .045, 'paneel', rijen=3, naden=(.274, .6475), kl=[(.60, .62, .66), (.60, .62, .66), (.57, .52, .54)], rand_kl=kier, gewicht=2.2)
     s0, s1 = hoek(1589, 1020, 1.22), hoek(1617.6, 1509.6, 1.22)
     s0.z, s1.z = za(s0.x, s0.y), zo(s1.x)
-    mb.bord((rb, s0, s1, ro), .045, 'paneel', rijen=1, kl=(1.16, 1.02, 1.04))
+    mb.bord((rb, s0, s1, ro), .045, 'paneel', rijen=1, kl=(1.16, 1.02, 1.04), rand_kl=kier, staand=True, gewicht=2.6)
     e0, e1 = Vector((s0.x + .02, 2.32, za(s0.x, 2.32))), Vector((s1.x + .02, 2.32, zo(s1.x)))
-    mb.bord((s0, e0, e1, s1), .045, 'paneel', naar=(1, -.2, 0), rijen=1, kl=(1.0, .98, .95))
+    mb.bord((s0, e0, e1, s1), .045, 'paneel', naar=(1, -.2, 0), rijen=1, kl=(.55, .64, .78))
     mb.build('Kajuit_Bord', C_INT)
+    # Op de foto valt over deze kajuit de schaduw van de dekrand en van balkkoppen die op het model niet te zien zijn. De lamp Licht_Bord
+    # schijnt alleen hier en kent alleen deze schaduwen.
+    lamp_ = (2.9, -16., 15.3)
+    schaduw_op('Schaduw_Bord', (lb, rb, ro), lamp_, ((960, 920), (1478, 920), (1470.3, 1172.3), (1445.8, 1202.5), (1420.2, 1201), (1421, 1175), (1434, 1159),
+               (1435.8, 1145.6), (1438.7, 1137.8), (1444, 1116.4), (1449.3, 1077.3), (1400, 1072.2), (1241.5, 1056.4), (1216, 1085), (1193, 1083),
+               (1193, 1055.8), (1197, 1051.8), (997.2, 1027.7), (990, 1035.4), (960, 1040)))
+    schaduw_op('Schaduw_Bord', (rb, s0, ro), lamp_, ((1450, 930), (1590, 930), (1597, 1098), (1484.9, 1098), (1477.8, 1093.3), (1477.4, 1098), (1460, 1098)),
+               ((1460, 1098), (1477.4, 1098), (1476.7, 1105.8), (1484.9, 1098), (1597, 1098), (1606, 1289), (1603.3, 1291), (1593.3, 1298.5), (1576.6, 1285.3),
+                (1577.3, 1260.4), (1587.3, 1251.6), (1589.8, 1240.9), (1595.8, 1191.1), (1515.1, 1123.6), (1470.3, 1172.3), (1462, 1172)))
+    schaduw_op('Schaduw_Bord', (s0, e0, s1), lamp_, ((1586.5, 930), (1760, 930), (1760, 1560), (1640, 1560), (1653, 1472), (1651, 1393), (1634, 1319), (1624.6, 1284.3), (1605.4, 1291)))
     mb = MB()
     # wand met de paneeldeur
     y = F.diepte(-6.6, 1510, zo(-6.6))
@@ -1754,18 +1845,21 @@ def bouw_kajuiten():
         p.z = za(p.x, p.y)
     for p in (lo, ro):
         p.z = zo(p.x)
-    mb.bord((lb, rb, ro, lo), .045, 'paneel', rijen=3, kl=(1.36, 1.33, 1.48))
+    mb.bord((lb, rb, ro, lo), .045, 'paneel', rijen=3, naden=(.183, .598), kl=(1.36, 1.33, 1.48), gewicht=2.2)
+    # de schaduw van de rand van het achterdek ligt op de foto iets lager op de wand, en loopt naar rechts af
+    schaduw_op('Schaduw_Wand', (lb, rb, ro), (2.9, -16., 18.3), ((1750, 1170), (2440, 1170), (2440, 1259.4), (2421, 1258.4), (2162, 1244), (2150, 1243.5), (2136, 1250),
+               (2118, 1275), (2092, 1270), (2092, 1221), (2004, 1217), (1960, 1211), (1826, 1206), (1803, 1252), (1779, 1252), (1779, 1216), (1750, 1216)))
     for u, v in ((1767, 1040), (1767, 1215), (1767, 1474), (2423, 1057), (2406, 1275), (2400, 1482), (2392, 1410)):
         p = hoek(u, v, y - .002)
         mb.draai(p, p + Vector((0, -.004, 0)), [(0, .013), (1, .011)], 10, 'IJzer', (.05, .04, .035), dicht=(0, 1))
     # deur: roodbruin raamwerk, twee lichte bovenpanelen, een onderpaneel
     P = lambda u, v, d: hoek(u, v, y - d)
-    rood = (.64, .54, .60)
-    mb.bord((P(2004, 1137, .012), P(2168, 1137, .012), P(2150, 1511, .012), P(1988, 1511, .012)), .02, 'ceder', kl=(.86, .62, .52), rug=False)
+    rood = (.47, .46, .58)
+    mb.bord((P(2004, 1137, .012), P(2168, 1137, .012), P(2150, 1511, .012), P(1988, 1511, .012)), .02, 'ceder', kl=(.20, .14, .13), rug=False)
     sch = lambda v: (2004 + (1988 - 2004) * (v - 1137) / 374, 2168 + (2150 - 2168) * (v - 1137) / 374)
     def lat(u0, v0, u1, v1, dk=.02, kl=rood, br=.0):
         mb.bord((P(u0, v0, .012 + dk), P(u1, v0, .012 + dk), P(u1, v1, .012 + dk), P(u0, v1, .012 + dk)), dk, 'ceder', kl=kl, rug=False, fase=.004)
-    for v0, v1, t0, t1 in ((1137, 1511, 0, .125), (1137, 1511, .875, 1), (1214, 1310, .44, .56)):
+    for v0, v1, t0, t1 in ((1137, 1511, 0, .125), (1137, 1511, .875, 1), (1235.5, 1303.5, .44, .56)):
         a0, b0 = sch(v0)
         a1, b1 = sch(v1)
         q = [P(a0 + (b0 - a0) * t0, v0, .034), P(a0 + (b0 - a0) * t1, v0, .034), P(a1 + (b1 - a1) * t1, v1, .034), P(a1 + (b1 - a1) * t0, v1, .034)]
@@ -1778,7 +1872,25 @@ def bouw_kajuiten():
                 .02, 'ceder', kl=tint(.05, rood), rug=False, fase=.004)
     for u0, u1 in ((2024, 2068), (2092, 2136)):
         mb.bord((P(u0, 1240, .02), P(u1, 1240, .02), P(u1 - 2, 1301, .02), P(u0 - 2, 1301, .02)), .01, 'paneel', kl=(.26, .24, .31), rug=False, fase=.008)
-    mb.bord((P(2018, 1326, .02), P(2139, 1326, .02), P(2132, 1490, .02), P(2011, 1490, .02)), .01, 'dek', kl=(.84, .72, .82), rug=False, fase=.008, rijen=4, staand=True)
+    MB().bord((P(2018, 1326, .02), P(2139, 1326, .02), P(2132, 1490, .02), P(2011, 1490, .02)), .01, 'dek', rug=False, rijen=4, staand=True)     # telt niet mee, houdt alleen het toeval gelijk
+    with eigen_toeval(15, 0):
+        mb.bord((P(2026, 1156, .02), P(2143, 1156, .02), P(2141, 1210, .02), P(2024, 1210, .02)), .01, 'paneel', kl=(.26, .24, .31), rug=False, fase=.004)
+        # onderpaneel van een stuk, met de brede donkere vlammen die op de foto te zien zijn (u bij een aantal hoogten)
+        hoog = (1325, 1345, 1370, 1395, 1420, 1450, 1490)
+        vlam = [[float(np.interp(v, hoog, l)) for v in np.linspace(1490, 1326, 9)] for l in
+                ((2028, 2030, 2033, 2038, 2045, 2055, 2070), (2053.5, 2056, 2061, 2069, 2078, 2088, 2100), (2086, 2087, 2090, 2094, 2097.5, 2103, 2110),
+                 (2107.5, 2108.5, 2111, 2115, 2118, 2121.5, 2126), (2122, 2123, 2125, 2127, 2128.5, 2130, 2131.5))]
+        u_op, v_op = lambda i, j: 2011 + 7 * j / 8 + 121 * i / 44, lambda j: 1490 - 164 * j / 8
+
+        def kl_op(i, j):
+            k = 0.
+            for l in vlam:
+                d = u_op(i, j) - l[j]
+                k = max(k, math.exp(-(-d / 8.) ** 1.1) if d <= 0 else math.exp(-(d / 1.8) ** 2))
+            return tuple(c * (1 - s * k) for c, s in zip((.39, .37, .46), (.60, .68, .74)))
+        np_ = mb.nerf('grenen')
+        mb.rooster(lambda i, j: P(u_op(i, j), v_op(j), .02), lambda i, j: [np_(-v_op(jj) / 315, ii / 44) for ii, jj in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))],
+                   44, 8, .39, .53, 'Hout_Planken', lambda i, j: [kl_op(i, j), kl_op(i + 1, j), kl_op(i + 1, j + 1), kl_op(i, j + 1)], naar=(0, -1, 0), glad=False)
     p = P(2023, 1492, .034)
     mb.draai(p, p + Vector((0, -.03, 0)), [(0, .008), (.4, .008), (.5, .016), (1, .012)], 10, 'IJzer', (.42, .38, .34))
 
@@ -2025,8 +2137,22 @@ def ladder(mb, a, b, y0, y1, n, br=.082, dik=.036, kl=(1.03, 1.03, 1.0), treden=
         mb.balk(A + o, B + o, dik, br, 'grenen', (-d.z, 0, d.x), .006, kl=tint(.02, kl))
     for i in range(1, n + 1):
         p = A.lerp(B, treden[i - 1] if treden else i / (n + 1))
-        mb.balk(p + Vector((0, y0 + .012, 0)), p + Vector((0, y1 - .012, 0)), .098, .022, 'grenen', (0, 0, 1), .004,
+        ROOSTER_SCHADUW.append([tuple(p + Vector((s_ * .049, y, 0))) for s_, y in ((-1, y0 + .02), (1, y0 + .02), (1, y1 - .02), (-1, y1 - .02))])    # schaduw zo breed als op de foto
+        mb.balk(p + Vector((0, y0 + .012, 0)), p + Vector((0, y1 - .012, 0)), .070, .022, 'grenen', (0, 0, 1), .004,
                 kl=tint(.03, tuple(c * f for c, f in zip(kl, (.62, .55, .50)))))
+
+
+def ladder_foto(mb, wang, y0, y1, treden, dik=.036, kl=(1.03, 1.03, 1.0), kl_tr=(.64, .57, .50), schuif=0., uit=0.):
+    """Ladder met waterpas afgezaagde wangen. wang: de hoeken (lb, rb, ro, lo) van de voorste wang in beeldpunten, y0 en y1: het midden van
+    de twee wangen, treden: hoogte van de bovenkant van elke trede, schuif: zoveel staat de achterste wang naar de boeg, uit: zoveel steken de treden uit."""
+    lb, rb, ro, lo = [Vector(F.plek(u, v, y0 - dik / 2)) for u, v in wang]
+    for y, dx in ((y0, 0.), (y1, schuif)):
+        mb.bord([(p.x + dx, y - dik / 2, p.z) for p in (lb, rb, ro, lo)], dik, 'grenen', tint(.02, kl), (0, -1, 0), staand=True, fase=.004)
+    for z in treden:
+        xl, xr = [a.x + (b.x - a.x) * (a.z - z) / (a.z - b.z) for a, b in ((lb, lo), (rb, ro))]
+        xl, xr = xl + .012, xr + uit
+        ROOSTER_SCHADUW.append([(x, y, z - .011) for x, y in ((xl, y0 + .02), (xr, y0 + .02), (xr, y1 - .02), (xl, y1 - .02))])
+        mb.balk(((xl + xr) / 2, y0 + .012, z - .011), ((xl + xr) / 2, y1 - .012, z - .011), xr - xl, .022, 'grenen', (0, 0, 1), .004, kl=tint(.03, kl_tr))
 
 
 def roosterbord(mb, xl, a, b, xr, y0, y1, zt, zo, kolommen, rijen, laatste=99, kl=(1, 1, 1), kl_voor=(1, 1, 1), kl_links=(1, 1, 1), scheef=lambda x: 0.):
@@ -2091,8 +2217,12 @@ ROOSTER_BODEM, ROOSTER_SCHADUW = [], []
 def bouw_trappen():
     mb = MB()
     X_, Z_ = F.X, F.Z
-    ladder(mb, (X_(2307), Z_(1562)), (X_(1981), Z_(972)), .035, .44, 11)
-    ladder(mb, (X_(2292), Z_(1944)), (X_(1987), Z_(1572)), .035, .385, 7)
+    with eigen_toeval(18, 508 + 368):
+        ladder_foto(mb, ((1966.2, 967.8), (1992.5, 970), (2324.8, 1563), (2297, 1562.6)), .035, .44,
+                    [F.plek(u, v, .053)[2] for u, v in ((2021, 1018.7), (2050, 1068.6), (2077, 1117.4), (2104, 1166.8), (2129, 1208.8), (2157, 1259.2),
+                                                         (2181, 1302.2), (2205, 1346.8), (2231, 1391.4), (2257, 1441.3), (2281, 1483.3))], uit=.007)
+        ladder_foto(mb, ((1973.2, 1570), (2002, 1570.5), (2310, 1945), (2277.5, 1945)), .035, .385,
+                    [F.plek(2178 + 34.6 * (i - 4), 1592 + 42 * i, .367)[2] for i in range(8)], schuif=.01, kl_tr=(.36, .45, .50))
     # Tegen de bak. De schaduw van de voorste wang op het schot geeft de diepte (2,70): de bovenkant rust dan precies tegen de rand van het dek.
     with eigen_toeval(12, 330):
         wang = [Vector(F.plek(u, v, 2.70)) for u, v in ((5173.7, 1074), (5200, 1071.5), (4990, 1418.5), (4967, 1420.5))]
@@ -2153,6 +2283,7 @@ def bouw_trappen():
     ROOSTER_SCHADUW.append([(-2.95, .30, .44), (-2.10, .30, .44), (-2.10, .64, .44), (-2.95, .64, .44)])
     # de schaduw links naast het voorste kanon is op de foto breder
     ROOSTER_SCHADUW.append([tuple(Vector(op_huid(u, v)) - Vector((-.02, .05, -.03))) for u, v in ((3565, 1300), (3549, 1332), (3536, 1370), (3561, 1370))])
+    bouw_schaduwvlakken()
     me = bpy.data.meshes.new('Schaduw_Roosters')
     me.from_pydata([p for q in ROOSTER_SCHADUW for p in q], [], [tuple(range(4 * i, 4 * i + 4)) for i in range(len(ROOSTER_SCHADUW))])
     ob = bpy.data.objects.new('Schaduw_Roosters', me)
@@ -2257,7 +2388,8 @@ def vat(mb, p0, p1, buik, kop, tegel, seg=32, kl=(1, 1, 1), fijn=True, gewicht=N
     if not fijn:
         prof = [(0, kop - .012)] + prof[3:-3] + [(1, kop - .012)]
     f = uv_vat(tegel, F.VAT_BOOG if fijn else 45.)
-    mb.draai(p0, p1, prof, seg, mi, kl, oog=True, vloei=True, uvf= lambda l, h, t: f(l, h, min(max(t, .004), .996)),
+    fel = (lambda t, h: tuple(F.VAT_FEL * c for c in kl(t, h))) if callable(kl) else tuple(F.VAT_FEL * c for c in kl)
+    mb.draai(p0, p1, prof, seg, mi, fel, oog=True, vloei=True, uvf= lambda l, h, t: f(l, h, min(max(t, .004), .996)),
              kop=(mi, uv_kop, kopkl or tuple(1.15 * c for c in (kl(0, 0) if callable(kl) else kl))), gewicht=gewicht)
     if dop:
         d = (Vector(p1) - Vector(p0)).normalized()
@@ -2308,7 +2440,7 @@ def bouw_vaten():
         p0, p1, buik, kop = F.vat_maat(naam)
         h = rng.uniform(.78, .88)
         vat(mb, p0, p1, buik, kop, naam, kl=onderkant((h * 1.06, h * rng.uniform(.80, .88), h * rng.uniform(.56, .68))),
-            **(dict(diep=.004, wand=.005, rand=.005, kopkl=(2.7, 1.25, 1.75)) if naam in ('S0', 'S3') else dict(rand=.003, mi='Touw_Doek') if naam == 'S1' else dict(rand=.003, dop=(.026, .030, (.46, .36, .21))) if naam == 'E1' else dict(rand=.003)))
+            **(dict(diep=.004, wand=.005, rand=.005, kopkl=(2.1, .96, 2.1)) if naam in ('S0', 'S3') else dict(rand=.003, mi='Touw_Doek') if naam == 'S1' else dict(rand=.003, dop=(.026, .030, (.46, .36, .21))) if naam == 'E1' else dict(rand=.003)))
         mb.build('Vat_%s' % naam, C_LAD)
     # liggend vat met de kop naar voren
     mb = MB(1.25)
@@ -2363,8 +2495,15 @@ def bouw_vaten():
     mb = MB()
     for u0, u1 in ((1890, 2990), (3050, 3290), (3540, 3965), (4055, 4835), (4880, 5010), (5095, 6060), (6200, 6440)):
         a, b = F.X(u0), F.X(u1)
-        for y, h in ((.22, .055), (.52, .06)):
-            mb.balk((a, y, Z_RUIM + h / 2), (b, y, Z_RUIM + h / 2), .07, h, 'grenen', (0, 0, 1), .008, kl=(1.08, 1.05, .98))
+        n_k = len(KAARTEN)
+        MB().balk((a, .22, 0), (b, .22, 0), .07, .055, 'grenen', (0, 0, 1), .008, kl=(1, 1, 1))      # telt niet mee, houdt alleen het toeval gelijk
+        del KAARTEN[n_k:]
+        mb.balk((a, .52, Z_RUIM + .03), (b, .52, Z_RUIM + .03), .07, .06, 'grenen', (0, 0, 1), .008, kl=(1.08, 1.05, .98))
+    # ronde pennen die op de foto onder een paar vaten uitsteken
+    with eigen_toeval(17, 0):
+        for u, v, r_, kl in ((2177, 2381.5, 6, (.33, .19, .12)), (3620, 2387, 7, (.55, .32, .18)), (4104, 2385, 7.5, (.34, .19, .11)), (4575, 2385, 6.5, (.72, .42, .23))):
+            p = Vector(F.plek(u, v, .235 if u > 2300 else .13))
+            mb.draai(p + Vector((0, .2, 0)), p, [(0, r_ / 315), (.95, r_ / 315), (1, r_ / 480)], 12, 'Effen', srgb(kl), dicht=(0, 1))
     mb.build('Vaten_Onderleggers', C_LAD)
     return n
 
@@ -2381,13 +2520,16 @@ def uv_mast(rij):
 def bouw_masten():
     X_, Z_ = F.X, F.Z
 
-    def mast(naam, as_, r, rij, kl=(1, 1, 1), top=0.):
+    def mast(naam, as_, r, rij, kl=(1, 1, 1), top=0., voet=0.):
         """as_: punten (u, v) van onder naar boven."""
         mb = MB(1.1)
         (ua, va), (ub, vb) = as_[0], as_[-1]
         z0, z1 = Z_(va), Z_(vb)
         n = 26
         prof = [(0, r - .014), (.0035, r)] + [(i / n, r) for i in range(1, n)] + [(.9965, r), (1, r - .014)]
+        if voet:                              # smalle lichte rand onderaan
+            prof[:2], kl0 = [(0, r - .006), (.0004, r), (.0014, r)], kl
+            kl = lambda t, h: tuple(voet * c for c in kl0(t, h)) if t < .001 else kl0(t, h)
         i0 = len(mb.v)
         mb.draai((X_(ua), 0, z0), (X_(ub), 0, z1), prof, 40, 'Mast_Gelakt', kl, uv_mast(rij), oog=True)
         hart = lijn([(Z_(v), X_(u)) for u, v in as_])
@@ -2410,7 +2552,7 @@ def bouw_masten():
                 q = abs(l - lp[1]) / (lp[-1] - lp[1])       # de onderkant krijgt de tekening van de bovenkant
                 return (i_ * 256 + 128 + 125 * s_) / 2048, 1 - (1600 + 62.5 - 61 * min(q, 1)) / RH
             i1 = len(mb.v)
-            mb.draai((xc, 0, z0_), (xc, 0, z1_), [((z - z0_) / (z1_ - z0_), ro) for ro, z in prof], 72, 'Vat_Gelakt', (1, 1, 1), uv_kraag, dicht=(0, 0))
+            mb.draai((xc, 0, z0_), (xc, 0, z1_), [((z - z0_) / (z1_ - z0_), ro) for ro, z in prof], 72, 'Vat_Gelakt', (F.VAT_FEL,) * 3, uv_kraag, dicht=(0, 0))
             if kr_[2] == 1946.5:              # op de foto ligt de achterste helft van deze ring net boven de dekrand
                 mb.v[i1:] = [(x, y, z + .030 * smooth01(0, .05, y)) for x, y, z in mb.v[i1:]]
             if kr_[5] < 1:
@@ -2418,7 +2560,7 @@ def bouw_masten():
                 mb.v[i1:] = [(max(x, x0_), y, z) for x, y, z in mb.v[i1:]]
         mb.build(naam, C_TUIG)
     G_, F_ = F.MASTEN['Mast_Grootmast'][0], F.MASTEN['Mast_Fokkemast'][0]
-    mast('Mast_Grootmast', G_, 71 / 315, 960, lambda t, h: meng((.52, .42, .30), (.75, .72, .86), smooth01(.36, .60, t)), top=.13)
+    mast('Mast_Grootmast', G_, 71 / 315, 960, lambda t, h: meng((.52, .42, .30), (.75, .72, .86), smooth01(.36, .60, t)), top=.13, voet=1.7)
     # De fokkemast staat ver opzij van de lens: daardoor lijkt hij in de foto een kwart dikker dan hij is.
     mast('Mast_Fokkemast', F_, 53.5 / 315, 1088, top=.17)
     mb = MB(1.1)
@@ -2448,14 +2590,22 @@ def bouw_masten():
     mb.build('Mast_Dekring', C_TUIG)
     # Boegspriet: loopt van de voet op het dek schuin langs de voorsteven omhoog.
     mb = MB(1.1)
-    p0, p1 = Vector((X_(6494), 0, Z_(1518))), Vector((X_(8056), 0, Z_(246)))
+    p0, p1 = Vector((X_(6494), 0, Z_(1518))), Vector((X_(8082.6), 0, Z_(226.5)))
     n = 24
-    r0, r1 = 57 / 315, 51 / 315
-    prof = [(0, r0 - .012), (.003, r0)] + [(i / n, r0 + (r1 - r0) * i / n) for i in range(1, n)]
-    prof += [(.988, r1), (.995, r1 * .94), (.999, r1 * .80), (1., r1 * .62)]
+    r0, r1 = 57 / 315, 45.6 / 315
+    kap = .237 / (p1 - p0).length                                                          # over deze lengte loopt het eind rond toe
+    r_ = lambda t: (r0 + (r1 - r0) * t) * (1 - max((t - 1 + kap) / kap, 0) ** 2.89) ** (1 / 2.89)
+    prof = [(0, r0 - .012), (.003, r0)] + [(i / n, r_(i / n)) for i in range(1, n)] + [(1 - kap * (1 - s), r_(1 - kap * (1 - s))) for s in (.12, .36, .56, .72, .84, .925, .975, .995)]
     mb.draai(p0, p1, prof, 40, 'Mast_Gelakt', lambda t, h: meng((1.1, 1.08, .84), (.50, .52, .60), smooth01(.32, .66, t)), uv_mast(1216), oog=True)
-    # de voet is recht afgezaagd: plat op het dek en plat tegen de lichte stijl
     d = (p1 - p0).normalized()
+    # het ronde eind staat een beetje scheef op de spriet
+    w_ = d.cross(Vector((0, -1, 0)))
+    for i, q in enumerate(mb.v):
+        q = Vector(q)
+        t = (q - p0).dot(d)
+        los_ = q - p0 - d * t
+        mb.v[i] = tuple(q - d * (.414 * los_.dot(w_) - .531 * los_.y) * min(max((t / (p1 - p0).length - .9) / (.1 - kap), 0), 1))
+    # de voet is recht afgezaagd: plat op het dek en plat tegen de lichte stijl
     for i in range(80):
         q = Vector(mb.v[i])
         t = max((X_(6462) - q.x) / d.x, (Z_(1571) - q.z) / d.z)
@@ -2561,6 +2711,7 @@ from mathutils.geometry import delaunay_2d_cdt
 
 
 # ------------------------------------------------------------------ zakken: opgerold doek
+WIT_DOEK = (F.ZAK_FEL,) * 3
 _px = np.empty(F.DETAILS_B * F.DETAILS_H * 4, np.float32)
 BEELD['details'].pixels.foreach_get(_px)
 _px = _px.reshape(F.DETAILS_H, F.DETAILS_B, 4)
@@ -2570,7 +2721,8 @@ def detail_kleur(naam, u, v):
     """Kleur (lineair) van beeldpunt (u, v) in details.png."""
     s_, t_ = F.uv_detail(naam, u, v)
     c = _px[min(int(t_ * F.DETAILS_H), F.DETAILS_H - 1), min(int(s_ * F.DETAILS_B), F.DETAILS_B - 1)]
-    return srgb([float(q) for q in c[:3]])
+    fel = F.ZAK_FEL if naam.startswith('zak_') else 1.
+    return [fel * q for q in srgb([float(q) for q in c[:3]])]
 
 
 def helderheid(naam, u, v):
@@ -2635,7 +2787,7 @@ def bouw_zak(naam, z):
         rij = []
         for p in rand_:
             q = m + (p - m) * f
-            g = min(zacht(tegel, *q) / wit, 1.1)
+            g = min(zacht(tegel, *q) / wit, 1.3)
             y = y0 + (.020 if f == 1 else .006 if f > .96 else .055 * (1 - g) * smooth01(1.02, .86, f) * smooth01(.02, .36, f) + .012 * (1 - f))
             rij.append((q, len(mb.v)))
             mb.v.append(F.plek(q[0], q[1], y))
@@ -2648,10 +2800,10 @@ def bouw_zak(naam, z):
             j = (i + 1) % n
             q = [r0[i], r0[j], r1[j], r1[i]]
             f = [x[1] for x in q]
-            mb.vlak(f, [uvd(x[0]) for x in q], 'Doek_Foto', (1, 1, 1), (kt, [st(x[0]) for x in q]), True)
+            mb.vlak(f, [uvd(x[0]) for x in q], 'Doek_Foto', WIT_DOEK, (kt, [st(x[0]) for x in q]), True)
     for i in range(n):
         q = [ringen[-1][i], ringen[-1][(i + 1) % n], (m, mid)]
-        mb.vlak([x[1] for x in q], [uvd(x[0]) for x in q], 'Doek_Foto', (1, 1, 1), (kt, [st(x[0]) for x in q]), True)
+        mb.vlak([x[1] for x in q], [uvd(x[0]) for x in q], 'Doek_Foto', WIT_DOEK, (kt, [st(x[0]) for x in q]), True)
     # de rol zelf loopt vanaf de kop het ruim in
     weg, lang, krimp = np.array(z['weg'], float), z['lang'], z['krimp']
     zd = sum(map(ord, naam)) * 1.7
@@ -2703,7 +2855,7 @@ def bouw_zak(naam, z):
             ti, tj = ts[i], ts[j]
             s_ = (kr, [(om * (i + 1) / n, tj[a] * lang), (om * i / n, ti[a] * lang), (om * i / n, ti[a + 1] * lang), (om * (i + 1) / n, tj[a + 1] * lang)])
             if a < 4 and te_zien[i] and te_zien[j]:
-                mb.vlak(f, [uvd(x) for x in pl], 'Doek_Foto', (1, 1, 1), s_, True)
+                mb.vlak(f, [uvd(x) for x in pl], 'Doek_Foto', WIT_DOEK, s_, True)
             else:
                 l = [(om * (i + 1) / n), om * i / n]
                 mb.vlak(f, [uv_doek(tj[a] * lang, l[0]), uv_doek(ti[a] * lang, l[1]), uv_doek(ti[a + 1] * lang, l[1]), uv_doek(tj[a + 1] * lang, l[0])],
@@ -2756,7 +2908,7 @@ def bouw_lap(naam, z):
     def P(i, j, extra=0.):
         u, v = punt(i, j)
         s = j / nv
-        g = min(zacht(tegel, u, v) / .62, 1.1)
+        g = min(zacht(tegel, u, v) / .62, 1.3)
         rnd = min(i, nu - i) / nu
         if vlak:
             y = z['y'] + .045 * max(0, 1 - s / .3) ** 2 + z['diep'] * max(0, (s - .45) / .55) ** 2
@@ -2765,7 +2917,7 @@ def bouw_lap(naam, z):
         return F.plek(u, v, y + .055 * (1 - g) + .10 * smooth01(.05, 0, rnd))
     W, H = (bo[-1][0] - bo[0][0]) / 315, .45
     uvf = lambda i, j: [F.uv_detail(tegel, *punt(*q)) for q in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))]
-    mb.rooster(P, uvf, nu, nv, W, H, 'Doek_Foto', (1, 1, 1), naar=(0, -1, .3))
+    mb.rooster(P, uvf, nu, nv, W, H, 'Doek_Foto', WIT_DOEK, naar=(0, -1, .3))
     if vlak and vlak is not True:             # de bovenkant loopt onder het dek door naar achteren en ligt in de schaduw
         def B(i, j):
             u, v = punt(i, nv)
@@ -2954,100 +3106,150 @@ def bouw_leeuw():
         if (c - m0).dot(voor) > .16 and c.z > m0.z - .2:                  # gezicht: ogen, neus en bek donkerder, zoals geschilderd
             a = min((c - o).length for o in oog_)
             b = min((c - neus_).length * .8, min((c - o).length for o in bek_) * 1.35)
-            return meng(meng((.95, 1., 1.), (.13, .7, .6), 1 - smooth01(.022, .038, min(a, b))), (.24, 1.5, .85), dof)
+            return meng(meng((1.75, 1.75, 1.75), (.20, 1., .9), 1 - smooth01(.022, .038, min(a, b))), (.24, 1.5, .85), dof)
         # rug onder de boegspriet: daar is de verf bijna zwart
         return meng((f, f, f), (.24, 1.5, .85), dof)
     klont('Boegbeeld_Leeuw', C_ROMP, d, kleur, 'Verf_Rood', .0105, 7, 11000,
           lambda c: F.uv_detail('lijf', *F.beeld(c.x, c.y if c.y < yc else 2 * yc - c.y, c.z)))
-    # manen: het reliëf van de lokken komt uit de foto, aan beide kanten gelijk
+    # manen: het reliëf van de lokken komt uit de foto. De rand en de achterkant zie je daar niet: daar lopen de lokken door, om de kop heen.
     mb = MB(.9)
-    n = 168
+    n, K = 168, 12
     rand_ = gelijk(F.LEEUW_MANEN, n)
     m = np.array((7480., 912.))
-    fs = [1., .985, .95, .90, .855, .81, .76, .71, .655, .60, .54, .48, .41, .34, .26, .17, .08]
-    basis = {-1: lambda f: .15 * min(1., (1 - f) / .015) + .10 * (1 - f * f),     # vlak gesneden, met een steile rand
-             1: lambda f: .15 * math.sin(math.pi * min(1., (1 - f) / .52))}       # aan de andere kant een kraag rond het gezicht
-    F0, R_ = .90, .33                                                             # tot hier ligt de verf recht uit de foto
-
-    def beeld_f(kant, f):
-        """Waar op de foto de verf voor deze ring vandaan komt: over de zijkant heen en terug, zodat de lokken niet uitrekken."""
-        if kant < 0 and f <= F0:
-            return f
-        s, a, b = 0., -1, F0
-        pad = [(-1, F0 + (1 - F0) * k / 12) for k in range(13)] + ([(1, 1 - (1 - f) * k / 24) for k in range(25)] if kant > 0 else [])
-        for (k0, g0), (k1, g1) in zip(pad, pad[1:]):
-            if k0 == k1 and kant < 0 and g1 > f + 1e-6:
-                break
-            s += math.hypot((g1 - g0) * R_, basis[k1](g1) - basis[k0](g0)) / R_
-        s %= 2 * (F0 - .42)
-        return F0 - s if s < F0 - .42 else .42 + (s - (F0 - .42))
-    eerste = None
     draai_om = float((rand_[:, 0] * np.roll(rand_[:, 1], -1) - np.roll(rand_[:, 0], -1) * rand_[:, 1]).sum()) > 0
-    for kant in (-1, 1):
-        kt = mb.kaart(.72, .85)
-        ringen = []
-        for f in fs:
-            if kant > 0 and f == 1.:          # beide helften delen de buitenste ring
-                ringen.append(eerste)
-                continue
-            rij = []
-            for i, p in enumerate(rand_):
-                b_ = m + (p - m) * beeld_f(kant, f)
-                g = sum(helderheid('manen', b_[0] + a, b_[1] + b) for a in (-3, 0, 3) for b in (-3, 0, 3)) / 9 / .11
-                zijde = smooth01(.88, .95, f)
-                w = m + (p - m) * (f - .045 * zijde * (1.7 - min(g, 1.7)))
-                bol = basis[kant](f) + .036 * (min(g, 1.7) - .6) * (1 - zijde)
-                rij.append((w, len(mb.v), b_))
-                P_ = Vector(F.plek(w[0], w[1], yc - bol))
-                if kant > 0:                  # aan de andere kant even dik, langs de blik van de fotograaf: zo steekt er in beeld niets uit
-                    P_ = Vector(F.plek(w[0], w[1], yc + max(bol, .002)))
-                mb.v.append(tuple(P_))
-            ringen.append(rij)
-            eerste = eerste or rij
-        st = lambda w: ((w[0] - 7360) * px, (1050 - w[1]) * px)
-        if kant < 0:
-            # Binnen de vierde ring een gelijkmatig net: met steeds kleinere ringen komen er strepen naar het midden toe.
-            rnd = [(w, k_) for w, k_, _ in ringen[3]]
-            pol = [tuple(w) for w, _ in rnd]
-            binnen_ = [tuple(m + (p - m) * .885) for p in rand_]
-            pts, stap = [Vector(p) for p in pol], 3.1
-            for iy in range(int((max(p[1] for p in pol) - min(p[1] for p in pol)) / stap) + 1):
-                for ix in range(int((max(p[0] for p in pol) - min(p[0] for p in pol)) / stap) + 1):
-                    u, v = min(p[0] for p in pol) + (ix + .5 * (iy % 2)) * stap, min(p[1] for p in pol) + iy * stap
-                    if binnen_veelhoek(binnen_, u, v):
-                        pts.append(Vector((u, v)))
-            uv2, _, driehoek, *_ = delaunay_2d_cdt(pts, [], [list(range(len(pol)))], 1, 1e-4)
-            nr_, hoek_ = [], np.arctan2(rand_[:, 1] - m[1], rand_[:, 0] - m[0])
-            straal_ = np.hypot(*(rand_ - m).T)
-            volg = np.argsort(hoek_)
-            for k_, p in enumerate(uv2):
-                if k_ < len(rnd) and (Vector(rnd[k_][0]) - p).length < .01:
-                    nr_.append(rnd[k_][1])
-                    continue
-                d_ = np.array(p) - m
-                f = float(np.hypot(*d_) / np.interp(math.atan2(d_[1], d_[0]), hoek_[volg], straal_[volg], period=math.tau))
-                g = sum(helderheid('manen', p[0] + a_, p[1] + b_) for a_ in (-3, 0, 3) for b_ in (-3, 0, 3)) / 9 / .11
-                nr_.append(len(mb.v))
-                mb.v.append(tuple(F.plek(p[0], p[1], yc - basis[-1](f) - .036 * (min(g, 1.7) - .6))))
-            for f_ in driehoek:
-                q = [uv2[k_] for k_ in f_]
-                f_ = list(f_)
-                if (q[1] - q[0]).cross(q[2] - q[0]) < 0:
-                    f_, q = f_[::-1], q[::-1]
-                f_, q = (f_, q) if draai_om else (f_[::-1], q[::-1])
-                mb.vlak([nr_[k_] for k_ in f_], [F.uv_detail('manen', *p) for p in q], 'Goud_Foto', (2.45, 2.38, 2.42), (kt, [st(p) for p in q]), True)
-        for r0, r1, f0, f1 in zip(ringen, ringen[1:], fs, fs[1:]):
-            if kant < 0 and f1 < fs[3] - 1e-6:
-                break
-            for i in range(n):
-                j = (i + 1) % n
-                h = 1 + (.9 + 1.6 * smooth01(7530, 7556, rand_[i][0])) * smooth01(.86, .97, (f0 + f1) / 2)     # de omgekrulde rand vangt anders te weinig licht
-                w = [r0[i], r0[j], r1[j], r1[i]]
-                w = w if kant < 0 else w[::-1]
-                mb.vlak([x[1] for x in w], [F.uv_detail('manen', *x[2]) for x in w], 'Goud_Foto', (2.45 * h, 2.38 * h, 2.42 * h), (kt, [st(x[0]) for x in w]), True)
-        if kant > 0:
-            w = ringen[-1][::-1]
-            mb.vlak([x[1] for x in w], [F.uv_detail('manen', *x[2]) for x in w], 'Goud_Foto', (2.45, 2.38, 2.42), (kt, [st(x[0]) for x in w]), True)
+
+    def voor_(f, w):
+        """Dikte aan de fotokant: bol als een kop met haar. Links, onder de boegspriet, vlakker: anders valt de schaduw van de spriet erop."""
+        d = m - np.array(w)
+        l = .6 * smooth01(-.25, .35, d[0] / max(np.hypot(*d), 1.)) * smooth01(.2, .6, f)
+        return .25 * math.sqrt(max(1 - f ** 2.4, 0.)) * (1 - l) + (.165 + .10 * (1 - f * f)) * l
+    achter_ = lambda f: .15 * math.sin(math.pi * min(1., (1 - f) / .52))          # aan de andere kant een kraag rond het gezicht
+    goud = lambda h: (2.45 * h, 2.36 * h, 2.24 * h)
+    st = lambda w: ((w[0] - 7360) * px, (1050 - w[1]) * px)
+    k_voor, k_rand, k_achter = mb.kaart(.72, .85), mb.kaart(2.4, .36), mb.kaart(.72, .85)
+    rond = lambda a, r: np.mean([np.roll(a, k) for k in range(-r, r + 1)], 0)
+    straal_ = np.hypot(*(rand_ - m).T)
+    lengte_ = float(np.hypot(*(np.roll(rand_, -1, 0) - rand_).T).sum()) * px
+    hoog = np.maximum(rond(np.max([np.roll(straal_, k) for k in range(-3, 4)], 0), 3), straal_)            # vloeiende lijn over de toppen van de lokken
+    groef = hoog - straal_                                                                                # en zo diep liggen de gleuven ertussen, in beeldpunten
+    hang = rond(np.roll(rand_[:, 1], -3) - np.roll(rand_[:, 1], 3), 5)
+    hang = hang / np.abs(hang).max()                                                                     # lokken hangen naar de achterkant toe omlaag
+
+    def lees_(a, i):
+        i %= n
+        k = int(i)
+        return a[k % n] * (1 - i + k) + a[(k + 1) % n] * (i - k)
+
+    def dik_(b_):
+        return min(sum(helderheid('manen', b_[0] + a, b_[1] + b) for a in (-3, 0, 3) for b in (-3, 0, 3)) / 9 / .11, 1.7)
+
+    def punt(w, diep):
+        mb.v.append(tuple(F.plek(w[0], w[1], yc + diep)))
+        return len(mb.v) - 1
+
+    def schuif(i, t):
+        """Zoveel plaatsen schuift een lok langs de rand op, van voor (t = 0) naar achter (t = 1)."""
+        return 10. * smooth01(.42, 1.05, t) * lees_(hang, i) + 1.7 * math.sin(7. * t + .23 * i) * smooth01(.40, .70, t)
+    richel = lambda x: 1 - abs(2 * (x % 1) - 1) ** 1.6
+
+    def om_(i, i2, f, diepte, fijn):
+        """Straal (deel van de omtrek op de foto) voorbij de rand: gleuven op hun verschoven plek, nooit buiten de omtrek."""
+        r_, g_ = lees_(straal_, i), lees_(groef, i2)
+        c_ = i2 / n * lengte_
+        h2 = richel(c_ / .030 + .3 * math.sin(11 * c_))
+        return min((f * lees_(hoog, i) - diepte * g_) / r_ - .016 * fijn * (1 - h2), 1.), 1 - .50 * diepte * smooth01(0., 9., g_) - .22 * fijn * (1 - h2)
+    # elk punt: (nummer, plek van de verf op de foto, kleur, plek in de lichtkaart)
+    ringen = []
+
+    def randlicht(p):
+        d = (p - m) / max(np.hypot(*(p - m)), 1.)
+        return 1 - .60 * smooth01(-.30, -.75, d[1]) + (.65 + .5 * smooth01(.3, .7, d[1])) * smooth01(.40, .80, d[0] + .3 * max(d[1], 0)) * smooth01(-.70, -.30, d[1])
+    for f in (.90, .95):
+        rij = []
+        for p in rand_:
+            b_ = m + (p - m) * f
+            g, zijde = dik_(b_), smooth01(.88, .95, f)
+            straal = f - .045 * zijde * (1.7 - g)
+            w = m + (p - m) * straal
+            rij.append((punt(w, -voor_(f, p) - .036 * (g - .6) * (1 - zijde)), b_, goud((1.2 + .3 * zijde) * (1 + (randlicht(p) - 1) * (.35 + .65 * zijde))), st(w), straal, tuple(w)))
+        ringen.append(rij)
+    for k in range(1, K):
+        t, rij = k / K, []
+        sn, cs = math.sin(math.pi * t), math.cos(math.pi * t)
+        for j in range(2 * n):
+            i = j / 2
+            p, i2 = lees_(rand_, i), i - schuif(i, t)
+            if t <= .5:
+                h_ = 1.5 * randlicht(p)
+                r_ = ringen[1][int(i) % n][4] * (1 - i % 1) + ringen[1][(int(i) + 1) % n][4] * (i % 1)
+                straal, diep = r_ + (1 - r_) * sn ** .8, -voor_(.95, p) * cs
+            else:
+                straal, h_ = om_(i, i2, .76 + .24 * sn ** .75, 1., smooth01(.5, .7, t))
+                diep, h_ = -achter_(.76) * cs, h_ * (1.5 * randlicht(p) + (1.2 - 1.5 * randlicht(p)) * smooth01(.5, .85, t))
+            w = m + (p - m) * straal
+            b_ = m + (lees_(rand_, i2) - m) * (.955 - .03 * t)
+            rij.append((punt(w, diep), b_, goud(h_), (i / n * lengte_, .02 + .32 * t)))
+        ringen.append(rij)
+    for f in (.76, .71, .655, .60, .54, .48, .41, .34, .26, .17, .08):
+        rij = []
+        for i, p in enumerate(rand_):
+            i2 = i - schuif(i, 1.)
+            b_ = m + (lees_(rand_, i2) - m) * (.925 - .9 * (.76 - f))
+            straal, h_ = om_(i, i2, f, smooth01(.35, .76, f), smooth01(.35, .76, f))
+            w = m + (p - m) * max(straal, .05)
+            rij.append((punt(w, max(achter_(f) + .020 * (dik_(b_) - .6), .002)), b_, goud(1.2 * h_), st(w)))
+        ringen.append(rij)
+
+    def lap_(hoeken, kt, deel_=None):
+        """hoeken: (ring, nummer). deel_: welke ring in de strook van de rand welke t heeft."""
+        h = [ringen[r][q % len(ringen[r])] for r, q in hoeken]
+        if deel_ is None:
+            st_ = [x[3] for x in h]
+        else:
+            st_ = [(q / len(ringen[r]) * lengte_, .02 + .32 * (r - 1) / K) for r, q in hoeken]
+        mb.vlak([x[0] for x in h], [F.uv_detail('manen', *x[1]) for x in h], 'Goud_Foto', [x[2] for x in h], (kt, st_), True)
+    for r in range(len(ringen) - 1):
+        kt, strook = (k_voor, None) if r == 0 else (k_rand, 1) if r <= K else (k_achter, None)
+        n0, n1 = len(ringen[r]), len(ringen[r + 1])
+        for i in range(n):
+            if n0 == n1:
+                for q in range(n0 // n):
+                    e = i * (n0 // n) + q
+                    lap_([(r + 1, e), (r + 1, e + 1), (r, e + 1), (r, e)], kt, strook)
+            elif n0 < n1:
+                for d_ in ([(r + 1, 2 * i), (r + 1, 2 * i + 1), (r, i)], [(r + 1, 2 * i + 1), (r, i + 1), (r, i)], [(r + 1, 2 * i + 1), (r + 1, 2 * i + 2), (r, i + 1)]):
+                    lap_(d_, kt, strook)
+            else:
+                for d_ in ([(r + 1, i), (r, 2 * i + 1), (r, 2 * i)], [(r + 1, i), (r + 1, i + 1), (r, 2 * i + 1)], [(r + 1, i + 1), (r, 2 * i + 2), (r, 2 * i + 1)]):
+                    lap_(d_, kt, strook)
+    lap_([(len(ringen) - 1, i) for i in range(n)], k_achter)
+    # Binnen de ring op .90 een gelijkmatig net: met steeds kleinere ringen komen er strepen naar het midden toe.
+    rnd = [(x[5], x[0]) for x in ringen[0]]
+    pol = [w for w, _ in rnd]
+    binnen_ = [tuple(m + (p - m) * .885) for p in rand_]
+    pts, stap = [Vector(p) for p in pol], 3.1
+    for iy in range(int((max(p[1] for p in pol) - min(p[1] for p in pol)) / stap) + 1):
+        for ix in range(int((max(p[0] for p in pol) - min(p[0] for p in pol)) / stap) + 1):
+            u, v = min(p[0] for p in pol) + (ix + .5 * (iy % 2)) * stap, min(p[1] for p in pol) + iy * stap
+            if binnen_veelhoek(binnen_, u, v):
+                pts.append(Vector((u, v)))
+    uv2, _, driehoek, *_ = delaunay_2d_cdt(pts, [], [list(range(len(pol)))], 1, 1e-4)
+    nr_, hoek_ = [], np.arctan2(rand_[:, 1] - m[1], rand_[:, 0] - m[0])
+    volg = np.argsort(hoek_)
+    for k_, p in enumerate(uv2):
+        if k_ < len(rnd) and (Vector(rnd[k_][0]) - p).length < .01:
+            nr_.append(rnd[k_][1])
+            continue
+        d_ = np.array(p) - m
+        f = float(np.hypot(*d_) / np.interp(math.atan2(d_[1], d_[0]), hoek_[volg], straal_[volg], period=math.tau))
+        nr_.append(punt(p, -voor_(f, p) - .036 * (dik_(p) - .6)))
+    for f_ in driehoek:
+        q = [uv2[k_] for k_ in f_]
+        f_ = list(f_)
+        if (q[1] - q[0]).cross(q[2] - q[0]) < 0:
+            f_, q = f_[::-1], q[::-1]
+        f_, q = (f_, q) if draai_om else (f_[::-1], q[::-1])
+        mb.vlak([nr_[k_] for k_ in f_], [F.uv_detail('manen', *p) for p in q], 'Goud_Foto', goud(1.2), (k_voor, [st(p) for p in q]), True)
     mb.keer()
     ob = mb.build('Boegbeeld_Manen', C_ROMP)
     ob.visible_shadow = False                 # op de foto valt er op het lijf geen schaduw van de manen
@@ -3570,6 +3772,48 @@ def bouw_dekspullen():
 
 
 # ------------------------------------------------------------------ mensen
+FIGUUR_LICHT = {}                            # onderdeel -> (nummers van de punten, gewicht, 'x' of '=', waarde, glans): zie LICHT in personen.py
+
+
+def figuur_licht(naam, kant, namen, delen, soort, kleur, regels):
+    """Zet de lichtvlekken en schaduwranden van de foto om naar licht per hoekpunt. Wordt pas bij de export op het gebakken licht gelegd."""
+    uit, begin = [], 0
+    lamp = np.array((-.36, -.72, .59))
+    F.KANT = None if kant == 'beide' else kant
+    try:
+        for n_, d in zip(namen, delen):
+            nr = np.arange(begin, begin + len(d['v']))
+            begin += len(nr)
+            if n_ not in regels:
+                continue
+            beeld = np.array([F.beeld(*p) for p in d['v']])
+            for vlak, verf, waarde in regels[n_]:
+                q = np.array(vlak, float)
+                afst, binnen = np.full(len(nr), 1e9), np.zeros(len(nr), bool)
+                for a, b in zip(q, np.roll(q, -1, 0)):
+                    r = b - a
+                    t = np.clip(((beeld - a) @ r) / max(r @ r, 1e-9), 0, 1)
+                    afst = np.minimum(afst, np.linalg.norm(beeld - a - t[:, None] * r, axis=1))
+                    kruist = (a[1] > beeld[:, 1]) != (b[1] > beeld[:, 1])
+                    binnen ^= kruist & (beeld[:, 0] < a[0] + (beeld[:, 1] - a[1]) * r[0] / (r[1] if abs(r[1]) > 1e-9 else 1e-9))
+                w = np.clip(.5 + np.where(binnen, afst, -afst) / 2.4, 0, 1)                # rand van ruim twee beeldpunten breed
+                m = (w > .01) & np.isin(soort[nr], verf if isinstance(verf, tuple) else (verf,))
+                if not m.any():
+                    print('licht op figuur: niets geraakt bij', n_, vlak[0])
+                    continue
+                if waarde[0] == 'x':
+                    uit.append((nr[m], w[m], 'x', np.array(waarde[1:4], float), waarde[4]))
+                else:
+                    doel = np.array(fotokleur(waarde)) / np.maximum(kleur[nr[m]].mean(0), 1e-3)
+                    if verf == 'Fig_Stof' and not naam.startswith('Bemanning'):
+                        doel *= (.97, 1.07, 1.60)                                           # de stof van de doeken is in de textuur zelf al geel
+                    vorm = .62 + .60 * np.clip(d['n'][m] @ lamp, 0, 1)                      # nog iets van de ronding
+                    uit.append((nr[m], w[m], '=', doel * vorm[:, None] / vorm.mean(), .3 if 'Fig_Huid' in verf else 1.))
+    finally:
+        F.KANT = None
+    FIGUUR_LICHT[naam] = uit
+
+
 def bouw_figuren():
     """De tot slaaf gemaakte mensen op het opperdek en in het tussendek, en de bemanning. Houdingen: personen.py, lichamen: figuren.py.
     Eén object per groep. De foto is een panorama: links en rechts van de grote mast stond de lens op een andere plek, en wie diep in
@@ -3586,7 +3830,8 @@ def bouw_figuren():
                   brits_achter=rand(F.BRITS_ACHTER[0]), brits_boeg=rand(F.BRITS_BOEG[0]))
     for naam, lijst in (('Mensen_Opperdek', PS.OPPERDEK), ('Mensen_Tussendek', PS.TUSSENDEK), ('Bemanning', PS.BEMANNING)):
         for kant in ('links', 'rechts', 'beide'):
-            groep = [FG.figuur(p) for p in lijst if FG.kant(p) == kant]
+            wie = [p for p in lijst if FG.kant(p) == kant]
+            groep = [FG.figuur(p) for p in wie]
             if not groep:
                 continue
             ob = FG.bouw(naam + {'links': '_Achter', 'rechts': '_Voor', 'beide': '_Midden'}[kant], groep, C_FIG, [M[k] for k in ('Fig_Huid', 'Fig_Stof', 'Fig_Lak', 'Fig_Haar', 'Fig_Broek')])
@@ -3611,6 +3856,7 @@ def bouw_figuren():
                 for m_, f_ in (('Fig_Haar', (.82, .62, .50)), ('Fig_Stof', (1.90, 1.62, 1.30))):
                     kl_[per_punt.astype(str) == m_, :3] *= f_
             laag_.data.foreach_set('color', kl_.ravel())
+            figuur_licht(ob.name, kant, [p['naam'] for p in wie], groep, per_punt.astype(str), kl_[:, :3], PS.LICHT)
 
 
 # ------------------------------------------------------------------ ankers voor de informatiepunten
@@ -3710,6 +3956,17 @@ def schaduw_van(naam, kies):
     bpy.data.objects[naam].light_linking.blocker_collection = c
 
 
+def niet_op(naam, namen):
+    """Deze lamp schijnt op alles behalve de genoemde onderdelen."""
+    c = bpy.data.collections.get('Niet_' + naam) or bpy.data.collections.new('Niet_' + naam)
+    for n in namen:
+        if n in bpy.data.objects and n not in c.objects:
+            c.objects.link(bpy.data.objects[n])
+    for o in c.collection_objects:
+        o.light_linking.link_state = 'EXCLUDE'
+    bpy.data.objects[naam].light_linking.receiver_collection = c
+
+
 def vul(naam, namen, richting, sterkte, kleur):
     """Zacht vullicht zonder schaduw, alleen voor de genoemde onderdelen: het licht dat in een klein hok heen en weer kaatst."""
     ld = bpy.data.lights.new(naam, 'SUN')
@@ -3740,6 +3997,9 @@ def bouw_licht():
     # De voorvlakken dragen de kleuren van de foto zelf: daar moet het licht overal optellen tot wat er op de foto was.
     # Dat is het felst bij de grote mast en loopt af naar de boeg.
     lamp('Licht_Spiegel', (2.9, -16., 15.3), 174, .32, af=(-8.35, -7.9), boven=dek)
+    lamp('Licht_Bord', (2.9, -16., 15.3), 174, .32, mik=-9.1, boven=dek)                   # alleen de kajuit met het bord, met de schaduwen van de foto
+    ontvang('Licht_Bord', ('Kajuit_Bord',))
+    schaduw_van('Licht_Bord', lambda n: n == 'Schaduw_Bord')
     lamp('Licht_Achter_Onder', (2.9, -16., 18.3), 187, .32, af=(-8.6, -7.9), onder=dek)
     lamp('Licht_Achter', (2.9, -16., 18.3), 141, .32, op=(-8.35, -7.9), af=(-5.6, -4.4))
     lamp('Licht_Midden', (3.7, -10.6, 13.3), 190, .20, op=(-5.6, -4.4), af=(-2.4, 3.4), mik=-1.65)
@@ -3756,9 +4016,17 @@ def bouw_licht():
     schaduw_van('Licht_Breuk_Op', lambda n: n.startswith(('Kajuit', 'Dek_', 'Romp', 'Mast')))
     lamp('Licht_Boegwand', (-17.9, -20., 28.8), 2250, .40, op=(6.5, 6.9), mik=-.3, onder=(4.50, 4.62), kleur=(.60, .52, .54))
     ontvang('Licht_Boegwand', ('Romp_Huid_Boeg',))
+    # op de foto valt de schaduw van de boegspriet net naast de manen van de leeuw
+    lamp('Licht_Manen', (-18.1, -20., 35.5), 185, .50, op=(6.5, 6.9), af=(4., 20.), mik=-.3, boven=(4.50, 4.62))
+    ontvang('Licht_Manen', ('Boegbeeld_Manen',))
+    schaduw_van('Licht_Manen', lambda n: n != 'Boegspriet')
+    niet_op('Licht_Bak', ('Boegbeeld_Manen',))
+    for naam in ('Licht_Spiegel', 'Licht_Achter', 'Licht_Achter_Onder'):
+        niet_op(naam, ('Kajuit_Bord',))
     vul('Vul_Bord', ('Kajuit_Bord',), (.2, 1., -.2), .18, (1., 1., 1.))
     vul('Vul_Kajuit', ('Kajuit_en_Schotten', 'Kajuit_Breukschot'), (0., 1., -.2), .125, (0., .25, 1.))
     vul('Vul_Spiegel', ('Kajuit_Spiegel',), (-.8, .5, -.3), .30, (.55, 1., 1.))
+    vul('Vul_Boegwand', ('Romp_Huid_Boeg',), (.5, 1., -.2), .45, (1.2, 1., .8))
     w = sc.world or bpy.data.worlds.new('World')
     sc.world = w
     try:
@@ -3995,7 +4263,7 @@ print('objecten:', len(bpy.data.objects), 'driehoeken:', nf, 'kaarten:', len(KAA
 # De browser rekent geen schaduwen uit. Het licht van de museumlampen wordt hier één keer berekend en meegegeven:
 # voor alles van hout in één gezamenlijke lichtkaart (tweede UV-laag 'Licht'), voor mensen en leeuw per hoekpunt.
 APART = ('Kajuit_Bord', 'Kajuit_en_Schotten', 'Kajuit_Spiegel', 'Kajuit_Breukschot', 'Romp_Huid_Boeg',      # hebben een eigen lamp, dus los bakken
-         'Luik_Rooster_Bodem')                                         # laat het licht door
+         'Boegbeeld_Manen', 'Luik_Rooster_Bodem')                      # het luik laat het licht door
 DEMPER = {'Romp_Huid_Boeg': 8.}               # zoveel feller dan de rest: dat deel van het licht staat in de hoekpuntkleur
 LICHTKAART = {}
 
@@ -4257,7 +4525,7 @@ def bak_hoekpunten(samples=512, zacht=1):
 KLEURSCHAAL = 6.
 WEB = {   # materiaal: (textuur, ruwheid, glans, glanskleur, reliëf, herhalen)
     'Hout_Snede': ('snede', .55, .06), 'Hout_Planken': ('planken', .55, .10), 'Hout_Dek': ('planken', .42, .20),
-    'Vat_Gelakt': ('rond', .25, .72, (1., .72, .46), .08), 'Mast_Gelakt': ('rond', .38, .42, (1., .86, .68), .10),
+    'Vat_Gelakt': ('rond', .25, .72, (1., .72, .46), .05), 'Mast_Gelakt': ('rond', .38, .42, (1., .86, .68), .10),
     'Touw_Doek': ('rond', .85, .05), 'Doek_Foto': ('details', .85, .05), 'Goud_Foto': ('details', .30, 1., (1., .80, .42), .35),
     'Verf_Rood': ('details', .50, .10, (1., .70, .64)), 'Fig_Huid': (None, .38, .36, (1., .86, .76)), 'Fig_Stof': ('details', .78, .10),
     'Fig_Lak': (None, .25, .62, (1., .90, .84)), 'Fig_Broek': (None, .50, .20, (.94, 1., .90)), 'Fig_Haar': ('details', .44, .42, (1., 1., 1.), .80), 'Effen': (None, .60, .15), 'Licht_Stip': (None, .9, 0.),
@@ -4279,8 +4547,16 @@ def zet_webkleur():
         c = c.reshape(n, 4).copy()
         c[:, 3] = 1.
         if o.name in LICHTKAART:              # het vierde getal is hier de hoeveelheid licht, voor de glans
-            c[:, :3] *= LICHTKAART[o.name]
-            c[:, 3] = LICHTKAART[o.name] @ (.3, .6, .1)
+            E, glans = LICHTKAART[o.name].astype(np.float64), np.ones(n)
+            for nr, w, wijze, waarde, g in FIGUUR_LICHT.get(o.name, ()):
+                if wijze == 'x':
+                    E[nr] *= 1 - w[:, None] + w[:, None] * waarde
+                    glans[nr] *= 1 - w + w * g
+                else:
+                    E[nr] = E[nr] * (1 - w[:, None]) + w[:, None] * waarde
+                    glans[nr] = glans[nr] * (1 - w) + w * g
+            c[:, :3] *= E
+            c[:, 3] = E @ (.3, .6, .1) * glans
         c[:, :3] *= DEMPER.get(o.name, 1.)
         top = max(top, float(c.max()))
         c = np.sqrt(np.clip(c / KLEURSCHAAL, 0, 1))

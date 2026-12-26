@@ -135,11 +135,11 @@ const fragmentLight = `
   vec3 shine = vec3(0.);
   if (front < 1.) shine += (1. - front) * lampShine(near, seen, normal, material);
   if (front > 0.) shine += front * lampShine(vec3(-17.9, 29.5, 20.), seen, normal, material);
-  // De lak van de boegspriet vangt een tweede lamp, rechts boven de boeg.
-  if (modelPoint.x > 6.4 && modelPoint.y > 4.4) shine += .25 * lampShine(vec3(14.5, 28.5, 18.), seen, normal, material);
   // Van achteren kijk je tegen de lampen in: daar zou alles wit uitslaan. Hoog in de masten is het licht zachter.
   vec3 toEye = normalize(eye - modelPoint);
   shine *= mix(.1, 1., smoothstep(-.5, .35, toEye.z)) * mix(1., .4, smoothstep(5.3, 6.4, modelPoint.y)) * mix(1., .15, smoothstep(5.8, 6.7, modelPoint.y));
+  // De lak van de boegspriet vangt een tweede lamp, rechts boven de boeg.
+  if (modelPoint.x > 6.4 && modelPoint.y > 4.4) shine += .25 * smoothstep(-.5, .35, toEye.z) * lampShine(vec3(17.4, 28.5, 18.1), seen, normal, material);
   reflectedLight.directSpecular = min(shine * lit * PI, vec3(1.6));
   // Weerspiegeling: naar voren de donkere zaal, naar binnen het verlichte hout.
   vec3 mirror = inverseTransformDirection(reflect(-seen, normal), viewMatrix);

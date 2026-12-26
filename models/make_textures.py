@@ -337,7 +337,27 @@ def strook(vier, w, h, r=70, sterk=.85):
     return egaliseer(recht(P, vier, w, h), r, sterk)
 
 
-def rij(y, h, delen, doel, houd=.45, naad=0., over=56, eigen=.12, draad=.028):
+def vlammen(h, kracht):
+    """Brede vlammen van dosse gezaagd hout, zoals op de panelen van de kajuit: hoogtelijnen van een uitgerekte ruis."""
+    eigen_ = np.random.default_rng(int(1000 * kracht) + int(rij_nr.pop()))      # eigen toeval, dan blijven de andere stroken gelijk
+
+    def ruis(lx, ly):
+        fy, fx = np.fft.fftfreq(2 * h)[:, None], np.fft.rfftfreq(2048)[None]
+        a = np.fft.irfft2(np.fft.rfft2(eigen_.normal(size=(2 * h, 2048))) * np.exp(-((fx * lx) ** 2 + (fy * ly) ** 2) * 6), (2 * h, 2048))[:h]
+        return a / a.std()
+    y = np.arange(h)[:, None] / 13.
+    fase = y + 2.6 * ruis(520, 120) + .55 * ruis(150, 42) + .10 * ruis(46, 9)
+    p = fase % 1
+    lijn = np.where(p < .8, (p / .8) ** 2.4, (1 - p) / .2)                       # loopt langzaam op naar het late hout en valt dan snel terug
+    sterkte = np.clip(.55 + .45 * ruis(700, 60), .1, 1.4)                        # niet overal even duidelijk
+    uit = -kracht * sterkte * (lijn - .35) + .55 * kracht * ruis(420, 34) + .10 * kracht * ruis(60, 2.2)
+    return np.exp(vervaag(uit, 1, 1)).astype(np.float32)
+
+
+rij_nr = [3, 2, 1]
+
+
+def rij(y, h, delen, doel, houd=.45, naad=0., over=56, eigen=.12, draad=.028, vlam=0.):
     delen = [verf(d, doel, eigen) for d in delen]
     a = toon(verf(naadloos(delen, over=min(over, min(d.shape[1] for d in delen) // 3)), doel, houd), .35)
     if naad:
@@ -347,6 +367,8 @@ def rij(y, h, delen, doel, houd=.45, naad=0., over=56, eigen=.12, draad=.028):
         k[-3] = 1 - .7 * naad
         k[0] = 1 - .3 * naad
         a = a * k[:, None, None]
+    if vlam:
+        a = np.exp(vervaag(np.log(np.maximum(a, 1e-4)), 6, 1)) * vlammen(h, vlam)[..., None] ** np.array((.9, 1., 1.25), np.float32)
     if draad:
         # fijne draad van het hout, die door het uitvergroten van de foto verloren ging
         g = rng.normal(size=(h, 2048)).astype(np.float32)
@@ -384,12 +406,12 @@ for i in range(21):
 T[504:512] = T[496:504]
 
 # brede panelen van kajuit en schotten
-paneel = [rechthoek(2268, 1320, 2400, 1404), rechthoek(1770, 1330, 1860, 1494), rechthoek(1012, 1118, 1184, 1190),
+paneel = [rechthoek(2268, 1320, 2400, 1404), rechthoek(1784, 1330, 1866, 1494), rechthoek(1012, 1118, 1184, 1190),
           rechthoek(1252, 1118, 1400, 1194), rechthoek(1378, 1396, 1476, 1500)]
 paneel = [strook(q, max(260, int(2.4 * (q[1][0] - q[0][0]))), 170, 60, .95) for q in paneel]
 for i in range(3):
     rij(512 + i * 170, 170, [paneel[j] for j in ((0, 3, 2), (4, 2, 3), (3, 4, 2))[i]],
-        np.array(GRENEN) * (1.02, .985, 1.0)[i], .1, .55, 110, eigen=.03, draad=.035)
+        np.array(GRENEN) * (1.02, .985, 1.0)[i], .1, .55, 110, eigen=.03, draad=.010, vlam=.11)
 T[1022:1024] = T[1020:1022]
 
 # dekdelen: ceder uit de kiel, warm oranjebruin zoals het gelakte dek
@@ -539,7 +561,8 @@ if 'rond' in ALLEEN:
         ok &= (rij_ > np.quantile(rij_, .85) - 2.0)[:, None]
         Ld = Ld - rij_[:, None]
         kol_ = verloop(Ld, 1, 24)
-        Ld = np.clip(Ld - .8 * kol_[None], -2.2, .55)
+        Ld = np.clip(Ld - .8 * kol_[None], -2.2, .60)
+        ok &= ~rek(zacht_(Ld < -1.2, 3) > .62, 3)            # een brede zwarte vlek is schaduw, een hoepel is smal
         # kleur als functie van de helderheid, met een deel van het eigen kleurverschil
         m = ok & (s < .10 * a[..., 0])
         m = m if m.sum() > 2000 else ok
@@ -550,24 +573,54 @@ if 'rond' in ALLEEN:
             (k_, b_) = np.linalg.lstsq(A, y[m], rcond=None)[0]
             glad_ = np.clip(k_, .7, 1.5) * Ld + b_
             uit[..., c] = np.exp(glad_ + .35 * np.clip(y - glad_, -.35, .35) * (s < .15 * a[..., 0]))
+        # de lichte nerven zijn op de foto feller dan wat na het schoonmaken overblijft
+        uit *= np.exp(.30 * np.maximum(Ld - np.median(Ld[ok]), 0))[..., None]
         return uit.astype(np.float32), ok
+
+
+    RIJ = np.arange(VH) - (VH - 1) / 2
+
+
+    def banden(d, ok):
+        """De donkere hoepels van een tegel: scheefstand, diepte per kolom, en van welke kolommen we dat weten."""
+        L, w = np.log(np.maximum(helder(d), 1e-4)), ok.astype(np.float64)
+        H = np.clip(L - vervaag(L * w, 9, 1) / np.maximum(vervaag(w, 9, 1), .05), -1.6, 0) * w
+        best = (-1,)
+        for b in np.arange(-16, 17, 2) / VH:
+            i = np.clip(np.round(np.arange(VB)[None] + b * RIJ[:, None]).astype(int), 0, VB - 1)
+            h, g = np.take_along_axis(H, i, 1).sum(0), np.take_along_axis(w, i, 1).sum(0)
+            p = np.where(g > 12, h / np.maximum(g, 1), 0)
+            p = np.minimum(p - np.median(p[g > 12]), 0) * (g > 12)
+            if (p ** 2).sum() > best[0]:
+                best = ((p ** 2).sum(), b, p, g > 12)
+        _, b, p, weet = best
+        return b, p * np.clip((-p - .06) / .08, 0, 1), weet
+
+
+    def trek(b, p):
+        return p[np.clip(np.round(np.arange(VB)[None] - b * RIJ[:, None]).astype(int), 0, VB - 1)]
 
 
     def vul_vat(naam, klaar):
         """Vult gaten met het eigen spiegelbeeld en anders met een ander vat, met zachte randen."""
         d, ok = klaar[naam]
         eigen = ((d[::-1], ok[::-1]),)
-        ander = ((klaar[HULP[naam]][0][::-1, ::-1], np.ones_like(ok)),) if naam in HULP else ((d, np.ones_like(ok)),)
+        ander = ((klaar[HULP[naam]][0][::-1, ::-1], np.ones_like(ok)),) if naam in HULP else ((d[:, ::-1], ok[:, ::-1]), (d, np.ones_like(ok)))
         for bron, okb in (ander if ok.mean() < .86 and naam in HULP else eigen + ander):
             if ok.all():
                 break
             f = np.median(d[ok], 0) / np.median(bron[okb], 0)
+            (b0, p0, w0), (b1, p1, _) = banden(d, ok), banden(bron, okb)          # hoepels van de bron eruit, die van dit vat erin
+            k_ = np.clip(vervaag(trek(b1, p1 * w0), 1, 1) / -.10, 0, 1)
+            open_ = (k_ < .15).astype(np.float64)
+            naast = np.stack([vervaag(bron[..., c] * open_, 5, 1) for c in range(3)], -1) / np.maximum(vervaag(open_, 5, 1), .02)[..., None]
+            bron = (bron * (1 - k_[..., None]) + naast * k_[..., None]) * np.exp(1.15 * trek(b0, p0))[..., None]
             w_ = np.clip(zacht_(krimp(ok, 3), 2) * 1.0, 0, 1)[..., None] * ok[..., None]
             nieuw_ = okb & ~ok
             meng_ = d * w_ + bron * f * (1 - w_)
             d = np.where((nieuw_ | (ok & (zacht_(nieuw_, 3) > .02)))[..., None], meng_, d).astype(np.float32)
             ok = ok | okb
-        return d
+        return np.maximum(d, .24 * np.median(d, axis=(0, 1)))
 
 
     klaar = {n: schoon_vat(n) for n in F.VATEN if n not in LEEN}
@@ -580,7 +633,7 @@ if 'rond' in ALLEEN:
         else:
             tegel = klaar[n][0]
         x, y = (i % 8) * VB, (i // 8) * VH
-        RND[y:y + VH, x:x + VB] = verf(tegel, alb((.60, .335, .145)), .55)
+        RND[y:y + VH, x:x + VB] = verf(tegel, alb((.60, .335, .145)), .55) / F.VAT_FEL
     # grote mast, fokkemast en boegspriet, tussen de kragen door opgevuld
     for i, (u0_, v0_, u1_, v1_, ra, gaten) in enumerate((
             (3436, 2440, 3438, 440, 68, ((1550, 1690), (1925, 2075))),
@@ -636,7 +689,7 @@ if 'rond' in ALLEEN:
         kl_ = np.median(a_.reshape(-1, 3) / np.maximum(helder(a_).reshape(-1, 1), 1e-3), axis=0)
         eigen_ = vervaag(vervaag(a_ / np.maximum(helder(a_), 1e-3)[..., None], 10, 1), 4, 0)
         a_ = np.exp(n_)[..., None] * (.6 * kl_ + .4 * eigen_)
-        RND[1600:1664, i_ * 256:i_ * 256 + 256] = verf(a_, alb((.66, .44, .25)), .45)
+        RND[1600:1664, i_ * 256:i_ * 256 + 256] = verf(a_, alb((.66, .44, .25)), .45) / F.VAT_FEL
     F.KANT = None
     bewaar(srgb(RND), 'rond.png')
 
@@ -671,10 +724,10 @@ if 'details' in ALLEEN:
         if naam.startswith('zak_'):
             # linnen: alleen de plooien blijven over, niet de lamp van het museum
             zacht = vervaag(L ** 3, 17) ** (1 / 3)
-            v_ = np.clip(L / zacht, .10, 1.06) ** 1.12
+            v_ = np.clip(L / zacht, .10, 1.5) ** 1.12
             wit, plooi = lin(alb((.945, .915, .82))), lin(alb((.94, .85, .69)))
             k = np.clip((v_ - .2) / .7, 0, 1)[..., None]
-            t = (plooi * (1 - k) + wit * k) * v_[..., None]
+            t = (plooi * (1 - k) + wit * k) * v_[..., None] / F.ZAK_FEL
         elif naam == 'manen':
             zacht = np.maximum(vervaag(L, 30), .06)
             v_ = np.clip(L / zacht, .12, 2.) ** .9
