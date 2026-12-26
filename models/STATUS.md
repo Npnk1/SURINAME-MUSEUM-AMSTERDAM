@@ -80,10 +80,10 @@ All of these are solved; smaller remains are in the next section.
 
 - The "do not touch" sign is left out on purpose.
 - At the join of the panorama the photograph shows a person and a rail post twice. The model shows them once.
-- The background of the tween deck is slightly lighter, on purpose, so that the people stay visible.
+- The background of the tween deck is slightly lighter, on purpose, so that the people stay visible. The barrels at the back of the hold are a little more visible too.
 - The finest wood grain is softer. Some knots and nail holes on the cabin walls are missing.
 - Shadow edges are a little softer in the browser. The step in the shadow in the stern cabin, the light in the bow and the crossed stripes behind the rack are simpler. On the forecastle the shadows of the crew's arms are a little shorter, and the shadow of the mast lies slightly further to the right.
 - The crew's shirts have softer folds. Highlights on the people in the tween deck are a little weaker.
-- One arm of a crew member and the legs of one lying person are a few pixels off.
+- Close up, some of the people lying in the tween deck lie a little flatter than in the photograph, and a few knees and feet are in a slightly different place. One arm of a crew member is a little shorter.
 - The upper door panel, the blocks right of the main mast and the top of the stem differ slightly.
 - The lion's face and everything on the closed side of the hull are our own design, because the photograph does not show them.
